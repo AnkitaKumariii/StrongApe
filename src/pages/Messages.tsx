@@ -60,16 +60,8 @@ export function Messages() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // ── WebSocket-powered chat hook ───────────────────────────────────────────
-  // Compute recipientId early (from threads state) so it's ready for useChat
-  const _activeThread = threads.find((t) => t.id === activeThreadId);
-  const _recipientId = _activeThread
-    ? (_activeThread.participants.find((p) => p.id !== user?.id) ?? _activeThread.participants[0])?.id ?? null
-    : null;
-
-  const { messages, setMessages, loadingMessages, wsStatus, recipientOnline, sendMessage } = useChat(
-    activeThreadId,
-    user?.id,
-    _recipientId,
+  const { messages, setMessages, loadingMessages, wsStatus, sendMessage } = useChat(
+    activeThreadId
   );
 
   // ── Fetch thread list (REST) ──────────────────────────────────────────────
@@ -229,23 +221,15 @@ export function Messages() {
         </div>
       );
     }
-    // Connected — show actual recipient presence
+    // Connected
     if (wsStatus === "connected") {
-      if (recipientOnline) {
-        return (
-          <div className="flex items-center gap-1.5">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
-            </span>
-            <span className="text-[10px] font-bold text-green-600 uppercase tracking-wider">Online</span>
-          </div>
-        );
-      }
       return (
         <div className="flex items-center gap-1.5">
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-300" />
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Offline</span>
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+          </span>
+          <span className="text-[10px] font-bold text-green-600 uppercase tracking-wider">Connected</span>
         </div>
       );
     }
@@ -388,8 +372,8 @@ export function Messages() {
                               {(recipient.full_name || recipient.username).charAt(0).toUpperCase()}
                             </AvatarFallback>
                           </Avatar>
-                          {/* Green dot: only show for the active thread's recipient when truly online */}
-                          {isActive && recipientOnline && (
+                          {/* Green dot: show for active thread when connected */}
+                          {isActive && wsStatus === 'connected' && (
                             <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />
                           )}
                         </div>
