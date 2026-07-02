@@ -1,5 +1,7 @@
 # StrongApe: Gamified Fitness Social Network
 
+**Live Demo:** [https://strong-ape-sfcd.vercel.app/](https://strong-ape-sfcd.vercel.app/)
+
 StrongApe is a modern, premium, and fully-featured gamified fitness social network. It is built as a split-tier application with a highly responsive React + TypeScript frontend and a high-performance FastAPI backend. Users can log workouts to gain XP, level up, track streaks, interact with the social feed, search for nearby users, join communities, enroll in challenges, and use an AI-assisted food/nutrition scanner.
 
 ---
