@@ -106,8 +106,15 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
       wsRef.current = null;
     }
 
+    // Clear any stale presence polling from the previous connection
+    if (presenceTimerRef.current) {
+      clearInterval(presenceTimerRef.current);
+      presenceTimerRef.current = null;
+    }
+
     wsConnectedRef.current = false;
     setWsStatus(retryCountRef.current === 0 ? "connecting" : "reconnecting");
+    setRecipientOnline(false);
 
     let ws: WebSocket;
     try {
@@ -125,6 +132,48 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
       retryCountRef.current = 0;
       wsConnectedRef.current = true;
       setWsStatus("connected");
+
+      // Client-side heartbeat: ping every 30s, if no pong within 35s → reconnect
+      let pongReceived = true;
+      const pingInterval = setInterval(() => {
+        if (!pongReceived) {
+          // Server silent — force reconnect
+          clearInterval(pingInterval);
+          ws.onclose = null;
+          ws.close();
+          if (activeThreadRef.current === id) {
+            setWsStatus("reconnecting");
+            wsConnectedRef.current = false;
+            const delay = Math.min(500 * 2 ** retryCountRef.current, MAX_BACKOFF_MS);
+            retryCountRef.current += 1;
+            retryTimerRef.current = setTimeout(() => {
+              if (activeThreadRef.current === id) openSocket(id);
+            }, delay);
+          }
+          return;
+        }
+        pongReceived = false;
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "ping" }));
+        }
+      }, 30_000);
+
+      // Intercept pong messages to reset the liveness flag
+      const origOnMessage = ws.onmessage;
+      ws.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data as string);
+          if (payload.type === "pong") { pongReceived = true; return; }
+        } catch { /* ignore */ }
+        origOnMessage?.call(ws, event);
+      };
+
+      // Ensure ping interval is cleaned up when the socket closes
+      const origOnClose = ws.onclose;
+      ws.onclose = (event) => {
+        clearInterval(pingInterval);
+        origOnClose?.call(ws, event);
+      };
     };
 
     ws.onmessage = (event) => {

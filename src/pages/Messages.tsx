@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -60,8 +60,21 @@ export function Messages() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // ── WebSocket-powered chat hook ───────────────────────────────────────────
-  const { messages, setMessages, loadingMessages, wsStatus, sendMessage } = useChat(
-    activeThreadId
+  // activeRecipient is derived below — we read it via a ref inside the hook so
+  // we use a stable state-derived value here. We pass it as a prop so the hook
+  // can fire presence_check for the correct user when the WS connects.
+  const activeRecipientIdRef = React.useRef<number | null | undefined>(null);
+  // Derive before useChat so we can pass it in:
+  const activeThread_pre = threads.find((t) => t.id === activeThreadId);
+  const activeRecipientId_pre = activeThread_pre
+    ? (activeThread_pre.participants.find((p) => p.id !== user?.id) || activeThread_pre.participants[0])?.id
+    : null;
+  activeRecipientIdRef.current = activeRecipientId_pre;
+
+  const { messages, setMessages, loadingMessages, wsStatus, recipientOnline, sendMessage } = useChat(
+    activeThreadId,
+    user?.id,
+    activeRecipientId_pre ?? null
   );
 
   // ── Fetch thread list (REST) ──────────────────────────────────────────────
@@ -202,39 +215,43 @@ export function Messages() {
   };
 
   // ── WS status + recipient presence badge ─────────────────────────────────
-  const WsIndicator = () => {
-    // Your own connection is still handshaking
-    if (wsStatus === "connecting") {
-      return (
-        <div className="flex items-center gap-1.5">
-          <Loader2 className="w-3 h-3 text-slate-400 animate-spin" />
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Connecting</span>
-        </div>
-      );
-    }
-    // Your socket dropped and is retrying
-    if (wsStatus === "reconnecting") {
-      return (
-        <div className="flex items-center gap-1.5">
-          <Loader2 className="w-3 h-3 text-amber-500 animate-spin" />
-          <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">Reconnecting</span>
-        </div>
-      );
-    }
-    // Connected
-    if (wsStatus === "connected") {
-      return (
+  let wsIndicator: React.ReactNode = null;
+  if (wsStatus === "connecting") {
+    wsIndicator = (
+      <div className="flex items-center gap-1.5">
+        <Loader2 className="w-3 h-3 text-slate-400 animate-spin" />
+        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Connecting</span>
+      </div>
+    );
+  } else if (wsStatus === "reconnecting") {
+    wsIndicator = (
+      <div className="flex items-center gap-1.5">
+        <Loader2 className="w-3 h-3 text-amber-500 animate-spin" />
+        <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">Reconnecting</span>
+      </div>
+    );
+  } else if (wsStatus === "connected") {
+    if (recipientOnline) {
+      wsIndicator = (
         <div className="flex items-center gap-1.5">
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
             <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
           </span>
-          <span className="text-[10px] font-bold text-green-600 uppercase tracking-wider">Connected</span>
+          <span className="text-[10px] font-bold text-green-600 uppercase tracking-wider">Online</span>
+        </div>
+      );
+    } else {
+      wsIndicator = (
+        <div className="flex items-center gap-1.5">
+          <span className="relative flex h-2 w-2">
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-400" />
+          </span>
+          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Offline</span>
         </div>
       );
     }
-    return null;
-  };
+  }
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
@@ -372,8 +389,8 @@ export function Messages() {
                               {(recipient.full_name || recipient.username).charAt(0).toUpperCase()}
                             </AvatarFallback>
                           </Avatar>
-                          {/* Green dot: show for active thread when connected */}
-                          {isActive && wsStatus === 'connected' && (
+                          {/* Green dot: show for active thread when recipient is online */}
+                          {isActive && wsStatus === 'connected' && recipientOnline && (
                             <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white rounded-full" />
                           )}
                         </div>
@@ -468,7 +485,7 @@ export function Messages() {
                         {activeRecipient.full_name || activeRecipient.username}
                       </h3>
                       <div className="mt-0.5">
-                        <WsIndicator />
+                        {wsIndicator}
                       </div>
                     </div>
                   </>
