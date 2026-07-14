@@ -7,6 +7,10 @@ from app.models.chat import ChatThread, ChatThreadParticipant, ChatMessage
 from app.models.user import User
 from app.schemas.chat import ChatMessageCreate
 from app.core.errors import NotFoundException, BadRequestException, ForbiddenException
+from app.services import presence as presence_store
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ChatService:
     @staticmethod
@@ -141,20 +145,33 @@ class ChatService:
     async def send_message(
         db: AsyncSession, thread_id: int, sender_id: int, obj_in: ChatMessageCreate
     ) -> ChatMessage:
-        # Verify user is participant
-        part_check = await db.execute(
-            select(ChatThreadParticipant).where(
-                (ChatThreadParticipant.thread_id == thread_id) & 
-                (ChatThreadParticipant.user_id == sender_id)
-            )
+        # Load all participants to verify sender and check recipient presence
+        participants_result = await db.execute(
+            select(ChatThreadParticipant).where(ChatThreadParticipant.thread_id == thread_id)
         )
-        if not part_check.scalars().first():
+        participants = list(participants_result.scalars().all())
+        
+        if not any(p.user_id == sender_id for p in participants):
             raise ForbiddenException("You do not have access to post in this chat thread")
+            
+        # If any other participant is actively connected to this thread's WebSocket,
+        # we can mark the message as read immediately so the UI doesn't show phantom notifications.
+        is_read = False
+        for p in participants:
+            if p.user_id != sender_id:
+                try:
+                    if await presence_store.is_online_in_thread(p.user_id, thread_id):
+                        is_read = True
+                        break
+                except Exception as e:
+                    logger.error(f"Presence lookup failed for user {p.user_id} in thread {thread_id}: {e}")
+                    # If presence fails, default to False and continue
             
         db_msg = ChatMessage(
             thread_id=thread_id,
             sender_id=sender_id,
-            content=obj_in.content
+            content=obj_in.content,
+            is_read=is_read
         )
         db.add(db_msg)
         await db.commit()

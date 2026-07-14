@@ -18,6 +18,7 @@ from app.core.errors import register_error_handlers
 from app.routes.api import api_router
 from app.routes.ws_chats import ws_router
 import app.models  # noqa: F401 — register all ORM models before create_all
+from app.services import presence as presence_store
 
 
 logger = logging.getLogger(__name__)
@@ -55,6 +56,19 @@ register_error_handlers(app)
 
 @app.on_event("startup")
 async def on_startup():
+    # Redis degrades gracefully in local dev, but is mandatory in production (DEBUG=False)
+    try:
+        await presence_store.init_redis()
+    except Exception as exc:
+        logger.error(
+            "Redis initialization failed. Check REDIS_URL in backend/.env — "
+            "start Redis with `docker-compose up -d` if needed. Real-time presence disabled. Error: %s",
+            exc
+        )
+        if not settings.DEBUG:
+            raise exc
+
+    # Database is required; crash startup if it fails
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
@@ -65,6 +79,11 @@ async def on_startup():
             settings.DATABASE_URL,
         )
         raise exc
+
+
+@app.on_event("shutdown")
+async def on_shutdown():
+    await presence_store.close_redis()
 
 @app.get("/")
 async def root():

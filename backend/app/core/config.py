@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     
     # DB URL — SQLite by default for local dev; use PostgreSQL in production via .env
     DATABASE_URL: str = Field(default=_DEFAULT_DATABASE_URL)
+    REDIS_URL: str | None = Field(default=None)
     STATIC_DIR: str = Field(default=_DEFAULT_STATIC_DIR)
     
     # Google Sign-In

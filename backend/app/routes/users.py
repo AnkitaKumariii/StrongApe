@@ -1,11 +1,10 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.routes.deps import get_current_user
 from app.controllers.user import UserController
 from app.schemas.user import UserOut, UserProfileUpdate
 from app.models.user import User
-from app.services import presence as presence_store
 from typing import List, Dict, Any
 
 router = APIRouter()
@@ -41,11 +40,16 @@ async def get_leaderboard(
     return result.scalars().all()
 
 
-@router.get("/{user_id}/presence")
+@router.get("/{user_id}/presence", deprecated=True)
 async def get_user_presence(
     user_id: int,
     current_user: User = Depends(get_current_user),
 ):
-    """Returns whether a user currently has an active WebSocket connection."""
-    return {"user_id": user_id, "online": presence_store.is_online(user_id)}
-
+    """
+    DEPRECATED: This endpoint has been removed.
+    Clients must migrate to using WebSocket `presence_check` frames.
+    """
+    raise HTTPException(
+        status_code=410,
+        detail="The REST presence endpoint has been deprecated and removed. Please migrate to WebSocket presence_check frames."
+    )
