@@ -44,6 +44,7 @@ function getWsBase(): string {
 
 const WS_BASE = getWsBase();
 const MAX_BACKOFF_MS = 16_000;
+
 const PRESENCE_POLL_MS = 60_000;
 
 const mkOptId = () => `opt_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -58,6 +59,7 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
   const wsRef = useRef<WebSocket | null>(null);
   const retryCountRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const presenceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mountedRef = useRef(true);
   const activeThreadRef = useRef<number | null>(null);
@@ -314,7 +316,7 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
         clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
       }
-
+      // Close WS without triggering the reconnect handler
       if (presenceTimerRef.current) {
         clearInterval(presenceTimerRef.current);
         presenceTimerRef.current = null;
