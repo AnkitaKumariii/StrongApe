@@ -1,15 +1,6 @@
 /**
  * useChat — Real-time chat hook with optimistic UI and graceful fallback.
  *
-<<<<<<< HEAD
- * Strategy:
- *  1. Always load message history via REST on thread open (reliable baseline).
- *  2. Open a WebSocket for instant real-time delivery.
- *  3. If the WS is down, fall back to REST polling every 5 s so messages
- *     always appear even when WebSocket connectivity is unavailable.
- *  4. Optimistic UI: messages appear immediately on send, reconciled or
- *     rolled back when the server responds.
-=======
  * Manages the full lifecycle of a WebSocket connection for a given thread:
  *  - Opens a WS connection when threadId changes.
  *  - Reconnects automatically with exponential back-off on failures.
@@ -18,7 +9,6 @@
  *    server echo arrives, rolled back on failure.
  *  - Tracks recipient online/offline presence via WS presence_check messages.
  *  - Returns a `wsStatus` so the UI can show "Connecting…" / "Live" / "Reconnecting".
->>>>>>> b83bcad (fix: resolve phantom chat notifications and stabilize WebSocket/Presence architecture)
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -54,19 +44,11 @@ function getWsBase(): string {
 
 const WS_BASE = getWsBase();
 const MAX_BACKOFF_MS = 16_000;
-<<<<<<< HEAD
-const POLL_INTERVAL_MS = 5_000; // fallback poll when WS is down
-=======
 const PRESENCE_POLL_MS = 60_000;
->>>>>>> b83bcad (fix: resolve phantom chat notifications and stabilize WebSocket/Presence architecture)
 
 const mkOptId = () => `opt_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
-<<<<<<< HEAD
-export function useChat(threadId: number | null) {
-=======
 export function useChat(threadId: number | null, currentUserId?: number, recipientId?: number | null) {
->>>>>>> b83bcad (fix: resolve phantom chat notifications and stabilize WebSocket/Presence architecture)
   const [messages, setMessages] = useState<Message[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [wsStatus, setWsStatus] = useState<WsStatus>("closed");
@@ -76,19 +58,15 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
   const wsRef = useRef<WebSocket | null>(null);
   const retryCountRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-<<<<<<< HEAD
-  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const wsConnectedRef = useRef(false);
-  const activeThreadRef = useRef<number | null>(null);
-=======
   const presenceTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mountedRef = useRef(true);
-  
+  const activeThreadRef = useRef<number | null>(null);
+  const wsConnectedRef = useRef(false);
+
   const recipientIdRef = useRef(recipientId);
   recipientIdRef.current = recipientId;
->>>>>>> b83bcad (fix: resolve phantom chat notifications and stabilize WebSocket/Presence architecture)
 
-  // ── REST: poll/fetch messages ─────────────────────────────────────────────
+  // ── REST: fetch messages ──────────────────────────────────────────────────
   const fetchMessages = useCallback(async (id: number, signal?: AbortSignal) => {
     try {
       const data = await api.get<Message[]>(
@@ -127,14 +105,7 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
     }
 
     wsConnectedRef.current = false;
-    // Clear any existing presence polling
-    if (presenceTimerRef.current) {
-      clearInterval(presenceTimerRef.current);
-      presenceTimerRef.current = null;
-    }
-
     setWsStatus(retryCountRef.current === 0 ? "connecting" : "reconnecting");
-    setRecipientOnline(false);
 
     let ws: WebSocket;
     try {
@@ -158,7 +129,6 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
       if (activeThreadRef.current !== id) return;
       try {
         const payload = JSON.parse(event.data as string);
-
         if (payload.type === "message") {
           const confirmed: Message = payload.data;
           setMessages((prev) => {
@@ -213,17 +183,7 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
     ws.onerror = () => ws.close();
   }, []); // stable — uses refs only
 
-  // ── Fallback REST poll (fires only when WS is not connected) ──────────────
-  const startFallbackPoll = useCallback((id: number) => {
-    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-    pollTimerRef.current = setInterval(() => {
-      if (!wsConnectedRef.current && activeThreadRef.current === id) {
-        fetchMessages(id);
-      }
-    }, POLL_INTERVAL_MS);
-  }, [fetchMessages]);
-
-  // ── Presence Polling Effect ──────────────────────────────────────────────
+  // ── Presence Polling Effect ───────────────────────────────────────────────
   useEffect(() => {
     if (presenceTimerRef.current) {
       clearInterval(presenceTimerRef.current);
@@ -231,9 +191,9 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
     }
 
     if (
-      wsStatus === "connected" && 
-      wsRef.current && 
-      wsRef.current.readyState === WebSocket.OPEN && 
+      wsStatus === "connected" &&
+      wsRef.current &&
+      wsRef.current.readyState === WebSocket.OPEN &&
       recipientId != null
     ) {
       checkPresence(wsRef.current, recipientId);
@@ -345,9 +305,6 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
     // 2. Open WebSocket for real-time delivery
     openSocket(threadId);
 
-    // 3. Start fallback poll (only fires when WS is down)
-    startFallbackPoll(threadId);
-
     return () => {
       // Abort the in-flight REST fetch
       controller.abort();
@@ -357,35 +314,23 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
         clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
       }
-<<<<<<< HEAD
 
-      // Close WS without triggering the reconnect handler
-=======
       if (presenceTimerRef.current) {
         clearInterval(presenceTimerRef.current);
         presenceTimerRef.current = null;
       }
->>>>>>> b83bcad (fix: resolve phantom chat notifications and stabilize WebSocket/Presence architecture)
+
       if (wsRef.current) {
         wsRef.current.onclose = null;
         wsRef.current.close();
         wsRef.current = null;
       }
 
-      // Stop fallback poll
-      if (pollTimerRef.current) {
-        clearInterval(pollTimerRef.current);
-        pollTimerRef.current = null;
-      }
-
       wsConnectedRef.current = false;
       setWsStatus("closed");
       setRecipientOnline(false);
     };
-<<<<<<< HEAD
-  }, [threadId, openSocket, startFallbackPoll]);
-=======
-  }, [threadId, loadHistory, openSocket]);
+  }, [threadId, openSocket]);
 
   // ── Cleanup on unmount ────────────────────────────────────────────────────
   useEffect(() => {
@@ -400,7 +345,6 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
       }
     };
   }, []);
->>>>>>> b83bcad (fix: resolve phantom chat notifications and stabilize WebSocket/Presence architecture)
 
   return { messages, setMessages, loadingMessages, wsStatus, recipientOnline, sendMessage };
 }
