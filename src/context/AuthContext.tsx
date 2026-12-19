@@ -79,21 +79,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const initAuth = async () => {
-      // 1. Fetch Google Client ID from backend config
-      try {
-        const config = await api.get<{ google_client_id: string }>("/api/auth/config");
-        if (config.google_client_id) {
-          setGoogleClientId(config.google_client_id);
+      // Fetch the Google config and (if logged in) the user profile in parallel.
+      const configPromise = api.get<{ google_client_id: string }>("/api/auth/config");
+      const profilePromise = token ? api.get<User>("/api/users/me") : null;
+
+      const [configResult, profileResult] = await Promise.allSettled([
+        configPromise,
+        profilePromise ?? Promise.resolve(null),
+      ]);
+
+      // 1. Google Client ID (failure is logged and ignored)
+      if (configResult.status === "fulfilled") {
+        if (configResult.value.google_client_id) {
+          setGoogleClientId(configResult.value.google_client_id);
         }
-      } catch (error) {
-        console.error("Failed to load Google configuration:", error);
+      } else {
+        console.error("Failed to load Google configuration:", configResult.reason);
       }
 
-      // 2. Load User Profile if token exists
-      if (token) {
-        await refreshProfile();
-      } else {
+      // 2. User profile (failure logs and logs out)
+      if (!profilePromise) {
         setUser(GUEST_USER);
+      } else if (profileResult.status === "fulfilled") {
+        setUser(profileResult.value);
+      } else {
+        console.error("Failed to fetch current user profile:", profileResult.reason);
+        logout();
       }
       setLoading(false);
     };

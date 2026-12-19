@@ -109,6 +109,10 @@ export const AnimatedTooltip = ({
             onMouseMove={handleMouseMove}
             src={item.image}
             alt={item.name}
+            width={56}
+            height={56}
+            loading="lazy"
+            decoding="async"
             className="object-cover !m-0 !p-0 object-top rounded-full h-14 w-14 border-2 group-hover:scale-105 group-hover:z-30 border-white relative transition duration-500 shadow-sm hover:shadow-md cursor-pointer"
           />
         </div>

@@ -256,7 +256,7 @@ export function FlipGallery({
                 onMouseEnter={(e) => handleMouseEnterCard(e.currentTarget)}
                 onMouseLeave={handleMouseLeave}
               >
-                <img src={item.image} alt={item.title} loading="eager" />
+                <img src={item.image} alt={item.title} loading="lazy" decoding="async" />
               </div>
             ))}
           </div>

@@ -4,6 +4,7 @@ import { Sidebar } from "./Sidebar"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { loadGoogleScript, whenIdle } from "@/lib/loadGoogleScript"
 
 
 interface LayoutProps {
@@ -69,15 +70,19 @@ export function Layout({ children }: LayoutProps) {
         }
       };
 
-      initOneTap();
-      const interval = setInterval(() => {
-        if ((window as any).google) {
-          initOneTap();
-          clearInterval(interval);
-        }
-      }, 300);
+      let cancelled = false;
+      // Defer One Tap until the page has loaded and the browser is idle,
+      // so the Google script doesn't compete with the initial render.
+      whenIdle()
+        .then(() => (cancelled ? undefined : loadGoogleScript()))
+        .then(() => {
+          if (!cancelled) initOneTap();
+        })
+        .catch((err) => console.error("Failed to load Google script:", err));
 
-      return () => clearInterval(interval);
+      return () => {
+        cancelled = true;
+      };
     }
   }, [googleClientId, user?.id]);
 
@@ -117,15 +122,23 @@ export function Layout({ children }: LayoutProps) {
         }
       };
 
-      initGoogleBtn();
-      const interval = setInterval(() => {
-        if ((window as any).google) {
+      let cancelled = false;
+      let retryTimer: ReturnType<typeof setTimeout> | undefined;
+      loadGoogleScript()
+        .then(() => {
+          if (cancelled) return;
           initGoogleBtn();
-          clearInterval(interval);
-        }
-      }, 300);
+          // Render again shortly after, in case the dialog content was still mounting.
+          retryTimer = setTimeout(() => {
+            if (!cancelled) initGoogleBtn();
+          }, 300);
+        })
+        .catch((err) => console.error("Failed to load Google script:", err));
 
-      return () => clearInterval(interval);
+      return () => {
+        cancelled = true;
+        if (retryTimer) clearTimeout(retryTimer);
+      };
     }
   }, [googleClientId, isLoginOpen, isRegisterOpen]);
 

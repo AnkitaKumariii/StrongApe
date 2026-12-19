@@ -1,31 +1,44 @@
+import { lazy, Suspense } from "react"
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
 import { Dashboard } from "@/pages/Dashboard"
-import { Communities } from "@/pages/Communities"
-import { Nearby } from "@/pages/Nearby"
-import { Profile } from "@/pages/Profile"
-import { Messages } from "@/pages/Messages"
-import { Leaderboard } from "@/pages/Leaderboard"
-import { FoodScanner } from "@/pages/FoodScanner"
-import { WorkoutRoutines } from "@/pages/WorkoutRoutines"
+
+// Only the homepage (Dashboard) is in the main bundle; other pages load on demand.
+const Communities = lazy(() => import("@/pages/Communities").then((m) => ({ default: m.Communities })))
+const Nearby = lazy(() => import("@/pages/Nearby").then((m) => ({ default: m.Nearby })))
+const Profile = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.Profile })))
+const Messages = lazy(() => import("@/pages/Messages").then((m) => ({ default: m.Messages })))
+const Leaderboard = lazy(() => import("@/pages/Leaderboard").then((m) => ({ default: m.Leaderboard })))
+const FoodScanner = lazy(() => import("@/pages/FoodScanner").then((m) => ({ default: m.FoodScanner })))
+const WorkoutRoutines = lazy(() =>
+  import("@/pages/WorkoutRoutines").then((m) => ({ default: m.WorkoutRoutines }))
+)
+
+function PageFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+      <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+    </div>
+  )
+}
 
 function App() {
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/communities" element={<Communities />} />
-        <Route path="/nearby" element={<Nearby />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/messages" element={<Messages />} />
-        <Route path="/leaderboard" element={<Leaderboard />} />
-        <Route path="/food-scanner" element={<FoodScanner />} />
-        <Route path="/workout-routines" element={<WorkoutRoutines />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<PageFallback />}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/communities" element={<Communities />} />
+          <Route path="/nearby" element={<Nearby />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/leaderboard" element={<Leaderboard />} />
+          <Route path="/food-scanner" element={<FoodScanner />} />
+          <Route path="/workout-routines" element={<WorkoutRoutines />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </Router>
   )
 }
 
 export default App
-
-

@@ -58,67 +58,67 @@ const shuffle = (array: any[]) => {
 const squareData = [
   {
     id: 1,
-    src: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 2,
-    src: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 3,
-    src: "https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 4,
-    src: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 5,
-    src: "https://images.unsplash.com/photo-1526506159807-6c6a856d6b3f?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1526506159807-6c6a856d6b3f?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 6,
-    src: "https://images.unsplash.com/photo-1574680096145-d05b474e2155?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1574680096145-d05b474e2155?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 7,
-    src: "https://images.unsplash.com/photo-1534258936925-c58bb474535f?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1534258936925-c58bb474535f?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 8,
-    src: "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1605296867304-46d5465a13f1?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 9,
-    src: "https://images.unsplash.com/photo-1517963879433-6ad2b056d712?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1517963879433-6ad2b056d712?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 10,
-    src: "https://images.unsplash.com/photo-1584466977710-18e3c4ba7e52?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1584466977710-18e3c4ba7e52?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 11,
-    src: "https://images.unsplash.com/photo-1594381898411-846e7d193883?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1594381898411-846e7d193883?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 12,
-    src: "https://images.unsplash.com/photo-1599058917212-d750089bc07e?q=80&w=1469&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1599058917212-d750089bc07e?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 13,
-    src: "https://images.unsplash.com/photo-1576678927484-cc907957088c?q=80&w=1374&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1576678927484-cc907957088c?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 14,
-    src: "https://images.unsplash.com/photo-1578762560042-46ad127c95ea?q=80&w=1470&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1578762560042-46ad127c95ea?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 15,
-    src: "https://images.unsplash.com/photo-1554244933-d876deb6b2ff?q=80&w=1480&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1554244933-d876deb6b2ff?q=75&w=400&auto=format&fit=crop",
   },
   {
     id: 16,
-    src: "https://images.unsplash.com/photo-1558611848-73f7eb4001a1?q=80&w=1471&auto=format&fit=crop",
+    src: "https://images.unsplash.com/photo-1558611848-73f7eb4001a1?q=75&w=400&auto=format&fit=crop",
   },
 ];
 

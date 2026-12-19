@@ -72,7 +72,7 @@ const people = [
     name: "John Doe",
     designation: "Powerlifter",
     image:
-      "https://images.unsplash.com/photo-1599566150163-29194dcaad36?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=3387&q=80",
+      "https://images.unsplash.com/photo-1599566150163-29194dcaad36?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=120&q=75",
     recentPost: "Just hit a new PR on the deadlift today! 405lbs for 3 reps! Let's go! 🏋️‍♂️🔥"
   },
   {
@@ -80,7 +80,7 @@ const people = [
     name: "Robert Johnson",
     designation: "Calisthenics",
     image:
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8YXZhdGFyfGVufDB8fDB8fHww&auto=format&fit=crop&w=800&q=60",
+      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8YXZhdGFyfGVufDB8fDB8fHww&auto=format&fit=crop&w=120&q=75",
     recentPost: "Finally unlocked the full planche after 6 months of training. Consistency is everything. 💪"
   },
   {
@@ -88,7 +88,7 @@ const people = [
     name: "Jane Smith",
     designation: "CrossFit Athlete",
     image:
-      "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NXx8YXZhdGFyfGVufDB8fDB8fHww&auto=format&fit=crop&w=800&q=60",
+      "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NXx8YXZhdGFyfGVufDB8fDB8fHww&auto=format&fit=crop&w=120&q=75",
     recentPost: "Murph challenge completed in 45:12! That was brutal but feeling amazing now. 🏃‍♀️💨"
   },
   {
@@ -96,7 +96,7 @@ const people = [
     name: "Emily Davis",
     designation: "Yoga Instructor",
     image:
-      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGF2YXRhcnxlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&w=800&q=60",
+      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGF2YXRhcnxlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&w=120&q=75",
     recentPost: "Morning flow session to start the day. Remember to focus on your breathing today! 🧘‍♀️✨"
   },
   {
@@ -104,7 +104,7 @@ const people = [
     name: "Tyler Durden",
     designation: "Bodybuilder",
     image:
-      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=3540&q=80",
+      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=120&q=75",
     recentPost: "Chest day complete. The pump was unreal today. Eating 300g of protein to recover. 🦍🥩"
   },
   {
@@ -112,7 +112,7 @@ const people = [
     name: "Dora",
     designation: "Marathon Runner",
     image:
-      "https://images.unsplash.com/photo-1544725176-7c40e5a71c5e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=3534&q=80",
+      "https://images.unsplash.com/photo-1544725176-7c40e5a71c5e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=120&q=75",
     recentPost: "Just signed up for the Boston Marathon! Time to start the 16-week prep block. 🏃‍♀️🏅"
   },
 ];
@@ -163,7 +163,7 @@ function formatTimeAgo(dateStr: string) {
 }
 
 export function Dashboard() {
-  const { user, refreshProfile } = useAuth();
+  const { user, token, refreshProfile } = useAuth();
 
   // States
   const [posts, setPosts] = useState<Post[]>([]);
@@ -220,22 +220,33 @@ export function Dashboard() {
     }
   };
 
-  const fetchNearby = async () => {
-    try {
-      setNearbyLoading(true);
-      const data = await api.get<NearbyUser[]>("/api/users/nearby?max_distance_km=20");
-      setNearbyUsers(data.slice(0, 3)); // Display up to 3 partners in sidebar
-    } catch (err) {
-      console.error("Failed to fetch nearby users:", err);
-    } finally {
-      setNearbyLoading(false);
-    }
-  };
-
+  // Feed is public: fetch once on mount.
   useEffect(() => {
     fetchFeed();
-    fetchNearby();
   }, []);
+
+  // Nearby partners need an authenticated user; skip for guests (id 0) and
+  // re-run once auth resolves to a real user id.
+  // Loading/list state is derived for guests so no setState runs in the effect.
+  const userId = user?.id;
+  const canFetchNearby = !!userId && !!token;
+  useEffect(() => {
+    if (!canFetchNearby) return;
+    let cancelled = false;
+    api.get<NearbyUser[]>("/api/users/nearby?max_distance_km=20")
+      .then((data) => {
+        if (!cancelled) setNearbyUsers(data.slice(0, 3)); // Display up to 3 partners in sidebar
+      })
+      .catch((err) => console.error("Failed to fetch nearby users:", err))
+      .finally(() => {
+        if (!cancelled) setNearbyLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, canFetchNearby]);
+  const showNearbyLoading = canFetchNearby && nearbyLoading;
+  const visibleNearbyUsers = canFetchNearby ? nearbyUsers : [];
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -643,16 +654,16 @@ export function Dashboard() {
               </div>
 
               <div className="space-y-3">
-                {nearbyLoading ? (
+                {showNearbyLoading ? (
                   <div className="text-center py-4 text-xs text-slate-400">Loading partners...</div>
-                ) : nearbyUsers.length === 0 ? (
+                ) : visibleNearbyUsers.length === 0 ? (
                   <GlowingCard innerClassName="bg-slate-50">
                     <div className="text-slate-500 text-xs font-medium p-4 h-full w-full">
                       Set location in profile to find nearby workout partners.
                     </div>
                   </GlowingCard>
                 ) : (
-                  nearbyUsers.map(u => (
+                  visibleNearbyUsers.map(u => (
                     <GlowingCard key={u.id} innerClassName="bg-white">
                       <div className="border-0 p-0 shadow-none h-full w-full">
                         <UserCard
