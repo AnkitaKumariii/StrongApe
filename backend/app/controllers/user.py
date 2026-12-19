@@ -1,14 +1,26 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.user import UserService
 from app.schemas.user import UserCreate, UserLogin, UserProfileUpdate, Token, UserOut
-from app.core.security import verify_password, create_access_token
+from app.core.security import (
+    verify_password,
+    burn_password_check,
+    get_password_hash,
+    create_user_token,
+    GOOGLE_SUB_KEY,
+    TOKEN_VERSION_KEY,
+)
 from app.core.errors import UnauthorizedException, BadRequestException
 from app.core.config import settings
 from app.models.user import User
 from typing import List, Dict, Any
 import httpx
+import logging
 import secrets
 import re
+
+logger = logging.getLogger(__name__)
+
+_GOOGLE_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
 
 class UserController:
     @staticmethod
@@ -18,77 +30,106 @@ class UserController:
     @staticmethod
     async def login(db: AsyncSession, credentials: UserLogin) -> Token:
         user = await UserService.get_by_email_or_username(db=db, identifier=credentials.username_or_email)
-        if not user or not verify_password(credentials.password, user.hashed_password):
+        if not user:
+            burn_password_check(credentials.password)  # same timing as a wrong password
             raise UnauthorizedException("Incorrect username/email or password")
-            
-        access_token = create_access_token(subject=user.id)
-        return Token(access_token=access_token, token_type="bearer")
+        if not verify_password(credentials.password, user.hashed_password):
+            raise UnauthorizedException("Incorrect username/email or password")
+        if not user.is_active:
+            raise UnauthorizedException("Incorrect username/email or password")
+
+        return Token(access_token=create_user_token(user), token_type="bearer")
 
     @staticmethod
-    async def google_auth(db: AsyncSession, credential: str) -> Token:
-        # Verify Google credential using Google TokenInfo API
+    async def _verify_google_token(credential: str) -> dict:
+        if not settings.GOOGLE_CLIENT_ID:
+            # Without a client id we cannot check who the token was issued for.
+            raise BadRequestException("Google sign-in is not configured on this server")
+
         async with httpx.AsyncClient() as client:
             try:
                 res = await client.get(
-                    f"https://oauth2.googleapis.com/tokeninfo?id_token={credential}",
-                    timeout=10.0
+                    "https://oauth2.googleapis.com/tokeninfo",
+                    params={"id_token": credential},
+                    timeout=10.0,
                 )
-            except Exception as exc:
-                raise UnauthorizedException(f"Failed to reach Google verification service: {exc}")
-                
-            if res.status_code != 200:
-                raise UnauthorizedException("Invalid Google ID token")
-            user_info = res.json()
+            except Exception:
+                logger.exception("Could not reach Google token verification")
+                raise UnauthorizedException("Could not verify Google sign-in. Please try again.")
 
-        # Check audience / client ID matches if configured
-        if settings.GOOGLE_CLIENT_ID:
-            if user_info.get("aud") != settings.GOOGLE_CLIENT_ID:
-                raise UnauthorizedException("Google client ID mismatch")
+        if res.status_code != 200:
+            raise UnauthorizedException("Invalid Google ID token")
+        info = res.json()
 
-        email = user_info.get("email")
-        if not email:
+        if info.get("aud") != settings.GOOGLE_CLIENT_ID:
+            raise UnauthorizedException("Google client ID mismatch")
+        if info.get("iss") not in _GOOGLE_ISSUERS:
+            raise UnauthorizedException("Invalid Google ID token")
+        if str(info.get("email_verified", "")).lower() != "true":
+            raise UnauthorizedException("Your Google email address is not verified")
+        if not info.get("sub") or not info.get("email"):
             raise BadRequestException("Email not supplied by Google")
+        return info
 
-        # Lookup or create the user
-        user = await UserService.get_by_email_or_username(db=db, identifier=email)
-        if not user:
-            # Generate a username based on the email prefix
-            base_username = email.split("@")[0].lower()
-            base_username = re.sub(r"[^a-z0-9_]", "", base_username)
-            if len(base_username) < 3:
-                base_username = "ape_" + base_username
-            
-            username = base_username
-            # Handle username collision
-            existing = await UserService.get_by_email_or_username(db=db, identifier=username)
-            while existing:
-                username = f"{base_username}{secrets.randbelow(1000)}"
-                existing = await UserService.get_by_email_or_username(db=db, identifier=username)
+    @staticmethod
+    async def _unique_username(db: AsyncSession, email: str) -> str:
+        base = re.sub(r"[^a-z0-9_]", "", email.split("@")[0].lower())[:40]
+        if len(base) < 3:
+            base = ("ape_" + base)[:40]
+        candidate = base
+        for _ in range(10):
+            if not await UserService.get_by_username(db, candidate):
+                return candidate
+            candidate = f"{base}{secrets.randbelow(10000)}"
+        return f"{base}_{secrets.token_hex(4)}"
 
-            full_name = user_info.get("name") or user_info.get("given_name", "Ape Athlete")
-            # Generate a random strong password for the DB hashed field
-            random_password = secrets.token_urlsafe(32)
-            
+    @staticmethod
+    async def google_auth(db: AsyncSession, credential: str) -> Token:
+        info = await UserController._verify_google_token(credential)
+        email = info["email"].strip().lower()
+        google_sub = str(info["sub"])
+
+        user = await UserService.get_by_email(db=db, email=email)
+        if user:
+            if not user.is_active:
+                raise UnauthorizedException("User account is disabled")
+            linked_sub = (user.settings or {}).get(GOOGLE_SUB_KEY)
+            if linked_sub and linked_sub != google_sub:
+                raise UnauthorizedException("This account is linked to a different Google account")
+            if not linked_sub:
+                # First Google sign-in for an account created with a password. Google has
+                # proved the person owns this email; anyone who registered it earlier did not.
+                # So lock out the old password and sign out every existing session before linking.
+                user.hashed_password = get_password_hash(secrets.token_urlsafe(32))
+                user.settings = {
+                    **(user.settings or {}),
+                    GOOGLE_SUB_KEY: google_sub,
+                    TOKEN_VERSION_KEY: int((user.settings or {}).get(TOKEN_VERSION_KEY, 0)) + 1,
+                }
+                db.add(user)
+                await db.commit()
+                await db.refresh(user)
+        else:
+            username = await UserController._unique_username(db, email)
+            full_name = (info.get("name") or info.get("given_name") or "Ape Athlete").strip()[:100] or "Ape Athlete"
             user_in = UserCreate(
                 email=email,
                 username=username,
                 full_name=full_name,
-                password=random_password
+                password=secrets.token_urlsafe(32),
             )
-            
-            user = await UserService.create_user(db=db, obj_in=user_in)
+            user = await UserService.create_user(
+                db=db, obj_in=user_in, extra_settings={GOOGLE_SUB_KEY: google_sub}
+            )
 
-            # Update avatar URL if provided
-            avatar_url = user_info.get("picture")
-            if avatar_url:
-                await UserService.update_user(
-                    db=db,
-                    db_user=user,
-                    obj_in=UserProfileUpdate(avatar_url=avatar_url)
-                )
+            avatar_url = info.get("picture")
+            if isinstance(avatar_url, str) and avatar_url.startswith("https://") and len(avatar_url) <= 500:
+                user.avatar_url = avatar_url
+                db.add(user)
+                await db.commit()
+                await db.refresh(user)
 
-        access_token = create_access_token(subject=user.id)
-        return Token(access_token=access_token, token_type="bearer")
+        return Token(access_token=create_user_token(user), token_type="bearer")
 
     @staticmethod
     async def get_profile(user: User) -> User:

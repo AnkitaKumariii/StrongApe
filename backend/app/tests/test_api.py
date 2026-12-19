@@ -69,7 +69,8 @@ async def test_auth_and_profile_flow(client: AsyncClient):
     profile_updated = response.json()
     assert profile_updated["full_name"] == "Ape One Updated"
     assert profile_updated["gym_name"] == "Alpha Gym Koramangala"
-    assert profile_updated["location_lat"] == 12.9352
+    # Stored location is snapped to a ~1 km grid, never kept exact
+    assert profile_updated["location_lat"] == 12.94
     assert profile_updated["settings"]["notifications"] is False
 
     # Update User 2 Profile Location close to User 1
@@ -86,7 +87,9 @@ async def test_auth_and_profile_flow(client: AsyncClient):
     assert len(nearby_list) >= 1
     assert nearby_list[0]["id"] == user2_id
     assert "distance_km" in nearby_list[0]
-    assert nearby_list[0]["distance_km"] < 1.0
+    # Distances are whole-kilometre buckets with a 1 km minimum
+    assert nearby_list[0]["distance_km"] == 1
+    assert "location_lat" not in nearby_list[0]
 
 
 # Test Log Workout (Check-in) & Feed Posts / Likes
@@ -199,7 +202,7 @@ async def test_communities_flow(client: AsyncClient):
     comm_payload = {
         "name": "Koramangala Calisthenics",
         "description": "A community for street workout and calisthenics in Bangalore.",
-        "cover_image_url": "http://example.com/cover.jpg",
+        "cover_image_url": "https://example.com/cover.jpg",
         "category": "Strength"
     }
     response = await client.post("/api/communities", json=comm_payload, headers=headers)
@@ -291,27 +294,19 @@ async def test_challenges_flow(client: AsyncClient):
     assert len(active) == 1
     assert active[0]["challenge_id"] == ch_id
 
-    # 5. Advance progress
-    response = await client.post(f"/api/challenges/{ch_id}/progress?days=29", headers=headers)
+    # 5. Progress comes from real check-ins, not from the client-sent `days`.
+    # The user checked in once today (earlier test), so progress is 1 day.
+    response = await client.post(f"/api/challenges/{ch_id}/progress?days=30", headers=headers)
     assert response.status_code == 200
     prog = response.json()
-    assert prog["progress_days"] == 29
+    assert prog["progress_days"] == 1
     assert prog["is_completed"] is False
 
-    # Advance to completion (adds 1 day -> 30 days total)
-    response = await client.post(f"/api/challenges/{ch_id}/progress?days=1", headers=headers)
-    assert response.status_code == 200
-    completed = response.json()
-    assert completed["progress_days"] == 30
-    assert completed["is_completed"] is True
-
-    # Active challenges should now be empty
+    # Still one active challenge, and no reward was paid
     response = await client.get("/api/challenges/active", headers=headers)
-    assert len(response.json()) == 0
-
-    # User XP should have received the +500 XP reward (previous XP was 200, total should now be 700)
+    assert len(response.json()) == 1
     response = await client.get("/api/users/me", headers=headers)
-    assert response.json()["xp"] == 700
+    assert response.json()["xp"] == 200
 
 
 # Test Chats & Messaging Flow

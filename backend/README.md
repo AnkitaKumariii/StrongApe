@@ -43,6 +43,16 @@ cd backend
 uvicorn app.main:app --reload
 ```
 The application will be running locally at `http://127.0.0.1:8000`.
+
+### Production configuration
+The server treats any `ENVIRONMENT` other than `development` as production. In production it:
+- refuses to start unless `JWT_SECRET_KEY` is a random value of at least 32 characters (`openssl rand -hex 32`);
+- refuses `CORS_ORIGINS="*"`: list your frontend origins explicitly;
+- requires `REDIS_URL` (used for chat presence and shared rate limits);
+- hides `/docs`, `/redoc` and `/openapi.json`.
+
+Google sign-in only works when `GOOGLE_CLIENT_ID` is set. Keep `DEBUG` and `DB_ECHO` off in production.
+Run uvicorn with a small WebSocket frame limit, for example `uvicorn app.main:app --ws-max-size 65536`.
 - Swagger UI Documentation: `http://127.0.0.1:8000/docs`
 - ReDoc Alternative Docs: `http://127.0.0.1:8000/redoc`
 

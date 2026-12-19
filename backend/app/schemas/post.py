@@ -1,13 +1,27 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Dict, Any
 from datetime import datetime
 from app.schemas.user import UserPublic
 
 class PostCreate(BaseModel):
     content: str = Field("", max_length=1000)
-    post_type: str = Field("regular", pattern="^(regular|check_in|badge_unlocked)$")
-    post_metadata: Optional[Dict[str, Any]] = None
-    media_url: Optional[str] = None
+    # Check-in and badge posts are created by the server only; users can post "regular".
+    post_type: str = Field("regular", pattern="^regular$")
+    media_url: Optional[str] = Field(None, max_length=500)
+
+    @field_validator("media_url")
+    @classmethod
+    def _media(cls, v: Optional[str]) -> Optional[str]:
+        from app.core.config import settings
+        if v is None or v == "":
+            return None
+        if v.startswith("/static/uploads/"):
+            return v
+        if settings.SUPABASE_URL and v.startswith(
+            f"{settings.SUPABASE_URL}/storage/v1/object/public/uploads/"
+        ):
+            return v
+        raise ValueError("media_url must be an image uploaded through /api/posts/attach-media")
 
 class PostOut(BaseModel):
     id: int

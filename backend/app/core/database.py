@@ -16,7 +16,7 @@ if db_url.startswith("sqlite"):
 # Create async engine
 engine = create_async_engine(
     db_url,
-    echo=settings.DEBUG,
+    echo=settings.DB_ECHO,
     connect_args=connect_args,
     future=True
 )

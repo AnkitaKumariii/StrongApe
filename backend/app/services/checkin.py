@@ -1,47 +1,48 @@
 from datetime import date, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import case, update
 from sqlalchemy.future import select
 from app.models.checkin import CheckIn
 from app.models.user import User
 from app.models.post import Post
 from app.schemas.checkin import CheckInCreate
 from app.core.errors import BadRequestException
+from app.services.xp import award_xp
 
 class CheckInService:
     @staticmethod
     async def log_checkin(db: AsyncSession, user: User, checkin_in: CheckInCreate) -> CheckIn:
         today = date.today()
         
-        # Check if user already checked in today
-        check_existing = await db.execute(
-            select(CheckIn).where((CheckIn.user_id == user.id) & (CheckIn.logged_at == today))
+        yesterday = today - timedelta(days=1)
+
+        # Claim today's check-in with one conditional UPDATE. Only one request per day can
+        # match the WHERE clause, so concurrent requests can't log (or reward) twice.
+        claim = await db.execute(
+            update(User)
+            .where(
+                (User.id == user.id)
+                & ((User.last_checkin.is_(None)) | (User.last_checkin != today))
+            )
+            .values(
+                current_streak=case(
+                    (User.last_checkin == yesterday, User.current_streak + 1),
+                    else_=1,
+                ),
+                last_checkin=today,
+            )
         )
-        if check_existing.scalars().first():
+        if claim.rowcount != 1:
+            await db.rollback()
             raise BadRequestException("You have already logged a workout check-in today!")
-            
-        # Determine streak update
-        last_checkin = user.last_checkin
-        if last_checkin is None:
-            user.current_streak = 1
-        elif last_checkin == today - timedelta(days=1):
-            user.current_streak += 1
-        elif last_checkin == today:
-            pass # Already checked in (handled above, but just in case)
-        else:
-            user.current_streak = 1
-            
-        user.last_checkin = today
-        
-        # XP and Level updates
-        # Check-in awards 200 XP
+
         xp_earned = 200
-        user.xp += xp_earned
-        
-        # Simple level progression: level is floor(total_xp / 1000) + 1
-        new_level = (user.xp // 1000) + 1
-        level_up = new_level > user.level
-        user.level = new_level
-        
+        old_level = user.level
+        await award_xp(db, user.id, xp_earned)
+        await db.flush()
+        await db.refresh(user)
+        level_up = user.level > old_level
+
         # Create CheckIn log
         db_checkin = CheckIn(
             user_id=user.id,
@@ -51,7 +52,6 @@ class CheckInService:
             notes=checkin_in.notes
         )
         db.add(db_checkin)
-        db.add(user)
         
         # Automatically generate a social post about the workout check-in
         post_content = f"Logged a {checkin_in.duration_minutes}-minute {checkin_in.intensity} intensity workout! 💪"

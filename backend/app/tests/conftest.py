@@ -2,6 +2,11 @@ import os
 import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
+# Test configuration must be in place before the app (and its settings) is imported.
+os.environ.setdefault("ENVIRONMENT", "test")
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-for-pytest-only-0123456789abcdef")
+os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173")
+
 import asyncio
 from typing import AsyncGenerator, Generator
 import pytest
@@ -56,6 +61,13 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
             raise
         finally:
             await session.close()
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    from app.core.rate_limit import reset_local
+    reset_local()
+    yield
+    reset_local()
 
 @pytest_asyncio.fixture
 async def client(db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:

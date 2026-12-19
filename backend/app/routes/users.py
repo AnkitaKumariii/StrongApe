@@ -3,7 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.routes.deps import get_current_user
 from app.controllers.user import UserController
-from app.schemas.user import UserOut, UserProfileUpdate
+from app.schemas.user import UserOut, UserProfileUpdate, LeaderboardEntry
+from app.core.rate_limit import limit_by_user
 from app.models.user import User
 from typing import List, Dict, Any
 
@@ -13,7 +14,7 @@ router = APIRouter()
 async def get_me(current_user: User = Depends(get_current_user)):
     return await UserController.get_profile(current_user)
 
-@router.patch("/me/profile", response_model=UserOut)
+@router.patch("/me/profile", response_model=UserOut, dependencies=[limit_by_user("profile", 60, 3600)])
 async def update_profile(
     profile_in: UserProfileUpdate,
     db: AsyncSession = Depends(get_db),
@@ -21,22 +22,24 @@ async def update_profile(
 ):
     return await UserController.update_profile(db=db, user=current_user, profile_in=profile_in)
 
-@router.get("/nearby", response_model=List[Dict[str, Any]])
+@router.get("/nearby", response_model=List[Dict[str, Any]], dependencies=[limit_by_user("nearby", 60, 3600)])
 async def get_nearby(
-    max_distance_km: float = Query(50.0, gt=0),
+    max_distance_km: float = Query(50.0, gt=0, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     return await UserController.get_nearby_users(db=db, user=current_user, max_distance=max_distance_km)
 
-@router.get("/leaderboard", response_model=List[UserOut])
+@router.get("/leaderboard", response_model=List[LeaderboardEntry])
 async def get_leaderboard(
     limit: int = Query(20, ge=1, le=100),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     from sqlalchemy.future import select
-    result = await db.execute(select(User).order_by(User.xp.desc()).limit(limit))
+    result = await db.execute(
+        select(User).where(User.is_active == True).order_by(User.xp.desc()).limit(limit)  # noqa: E712
+    )
     return result.scalars().all()
 
 

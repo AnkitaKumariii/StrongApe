@@ -1,8 +1,12 @@
+import logging
 from typing import Any
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
+
+logger = logging.getLogger(__name__)
+
 
 class AppException(Exception):
     def __init__(self, status_code: int, message: str, details: Any = None):
@@ -52,7 +56,7 @@ def register_error_handlers(app: FastAPI) -> None:
                 "type": err.get("type")
             })
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             content={
                 "success": False,
                 "error": {
@@ -65,7 +69,8 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def general_exception_handler(request: Request, exc: Exception):
-        # In real production, log the traceback here
+        # Log the full error server-side; never send exception text to clients.
+        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content={
@@ -73,14 +78,7 @@ def register_error_handlers(app: FastAPI) -> None:
                 "error": {
                     "code": 500,
                     "message": "Internal Server Error",
-                    "details": str(exc) if settings_debug_enabled(app) else None
+                    "details": None
                 }
             }
         )
-
-def settings_debug_enabled(app: FastAPI) -> bool:
-    try:
-        from app.core.config import settings
-        return settings.DEBUG
-    except Exception:
-        return True

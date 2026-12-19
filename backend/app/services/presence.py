@@ -32,13 +32,14 @@ async def init_redis() -> None:
         except Exception:
             pass
             
-    if not redis_url or is_local:
-        if not settings.DEBUG:
-            logger.critical("CRITICAL: REDIS_URL must be explicitly set to a production Redis instance when DEBUG=False.")
-            raise ValueError("Production environment (DEBUG=False) requires a valid remote REDIS_URL.")
-        
-        redis_url = redis_url or "redis://localhost:6379/0"
-        logger.warning("DEBUG mode: Using local Redis URL %s", redis_url)
+    if not redis_url:
+        if settings.is_production:
+            logger.critical("CRITICAL: REDIS_URL must be set when ENVIRONMENT=production.")
+            raise ValueError("Production environment requires REDIS_URL.")
+        redis_url = "redis://localhost:6379/0"
+        logger.warning("Development mode: using local Redis at localhost:6379")
+    elif is_local and settings.is_production:
+        logger.warning("REDIS_URL points at a local Redis in production; make sure it requires a password.")
         
     client = redis.from_url(
         redis_url, 

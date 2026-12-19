@@ -15,7 +15,7 @@ class PostService:
             user_id=user_id,
             content=obj_in.content,
             post_type=obj_in.post_type,
-            post_metadata=obj_in.post_metadata,
+            post_metadata=None,
             media_url=obj_in.media_url
         )
         db.add(db_post)

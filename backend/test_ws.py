@@ -28,8 +28,8 @@ async def test_ws():
         thread_id = res.json()["id"]
 
         # Connect ws
-        ws_url = f"ws://127.0.0.1:8000/ws/chats/{thread_id}?token={token}"
-        async with websockets.connect(ws_url) as ws:
+        ws_url = f"ws://127.0.0.1:8000/ws/chats/{thread_id}"
+        async with websockets.connect(ws_url, subprotocols=["strongape.v1", f"auth.{token}"]) as ws:
             await ws.send(json.dumps({"type": "message", "content": "Hello!"}))
             response = await ws.recv()
             print("WS Received:", response)
