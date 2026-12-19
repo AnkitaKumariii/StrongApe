@@ -5,6 +5,8 @@ from app.core.database import Base
 
 class ChatThread(Base):
     __tablename__ = "chat_threads"
+    # Never reuse ids of deleted threads on SQLite (applies to newly created databases).
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
@@ -26,6 +28,7 @@ class ChatThreadParticipant(Base):
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
+    __table_args__ = {"sqlite_autoincrement": True}
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     thread_id = Column(Integer, ForeignKey("chat_threads.id", ondelete="CASCADE"), nullable=False)

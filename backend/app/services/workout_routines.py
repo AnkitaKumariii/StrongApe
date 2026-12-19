@@ -69,8 +69,8 @@ class WorkoutRoutinesService:
         except HTTPException:
             raise
         except Exception as exc:
-            logger.error("Error generating workout plan: %s", exc)
-            return WorkoutRoutinesResponse(success=False, error=str(exc))
+            logger.exception("Error generating workout plan")
+            return WorkoutRoutinesResponse(success=False, error="Could not generate a workout plan. Please try again.")
 
     async def _generate_daily_workout(
         self, profile: dict[str, Any], focus: str, day: int

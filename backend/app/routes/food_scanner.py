@@ -3,6 +3,8 @@ import logging
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.core.errors import BadRequestException
+from app.core.rate_limit import limit_by_user
+from app.core.uploads import read_image_upload
 from app.models.user import User
 from app.routes.deps import get_current_user
 from app.schemas.food_scanner import FoodScanResponse
@@ -22,26 +24,25 @@ def get_food_scanner() -> FoodScannerService:
     return _food_scanner
 
 
-@router.post("", response_model=FoodScanResponse)
+_ALLOWED_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+
+
+@router.post("", response_model=FoodScanResponse, dependencies=[limit_by_user("food_scan", 20, 3600)])
 async def analyze_food(
     image: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ):
     del current_user  # auth required; user identity reserved for future logging/history
 
-    if not image.content_type or not image.content_type.startswith("image/"):
-        raise BadRequestException("File must be an image")
-
-    allowed_types = {"image/jpeg", "image/png", "image/gif", "image/jpg", "image/webp"}
-    if image.content_type not in allowed_types:
-        raise BadRequestException("Only JPG, PNG, GIF, and WebP images are supported")
+    content, mime = await read_image_upload(image, _ALLOWED_TYPES)
 
     try:
         scanner = get_food_scanner()
-        analysis = await scanner.analyze_food_image(image)
+        analysis = await scanner.analyze_food_image(content, mime)
         return FoodScanResponse(success=True, analysis=analysis)
     except HTTPException as exc:
+        # Service-level HTTPExceptions carry user-safe messages only.
         return FoodScanResponse(success=False, error=str(exc.detail))
-    except Exception as exc:
-        logger.error("Error in food scanner endpoint: %s", exc)
-        return FoodScanResponse(success=False, error=str(exc))
+    except Exception:
+        logger.exception("Error in food scanner endpoint")
+        return FoodScanResponse(success=False, error="Food analysis failed. Please try again.")

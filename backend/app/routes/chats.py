@@ -5,6 +5,7 @@ from app.routes.deps import get_current_user
 from app.controllers.chat import ChatController
 from app.schemas.chat import ChatThreadOut, ChatMessageOut, ChatMessageCreate
 from app.models.user import User
+from app.core.rate_limit import limit_by_user
 from typing import List
 
 router = APIRouter()
@@ -16,7 +17,8 @@ async def list_threads(
 ):
     return await ChatController.list_threads(db=db, user=current_user)
 
-@router.post("/threads", response_model=ChatThreadOut, status_code=status.HTTP_201_CREATED)
+@router.post("/threads", response_model=ChatThreadOut, status_code=status.HTTP_201_CREATED,
+             dependencies=[limit_by_user("chat_open", 30, 3600)])
 async def create_thread(
     recipient_id: int = Query(...),
     db: AsyncSession = Depends(get_db),
@@ -32,7 +34,8 @@ async def get_messages(
 ):
     return await ChatController.get_messages(db=db, user=current_user, thread_id=thread_id)
 
-@router.post("/threads/{thread_id}/messages", response_model=ChatMessageOut, status_code=status.HTTP_201_CREATED)
+@router.post("/threads/{thread_id}/messages", response_model=ChatMessageOut, status_code=status.HTTP_201_CREATED,
+             dependencies=[limit_by_user("chat_send", 120, 60)])
 async def send_message(
     thread_id: int,
     message_in: ChatMessageCreate,
@@ -56,4 +59,9 @@ async def delete_thread(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await ChatController.delete_thread(db=db, user=current_user, thread_id=thread_id)
+    result = await ChatController.delete_thread(db=db, user=current_user, thread_id=thread_id)
+    # Disconnect any sockets still open on the deleted thread so they can't
+    # receive messages if the thread id is ever reused.
+    from app.routes.ws_chats import manager
+    await manager.close_room(thread_id)
+    return result

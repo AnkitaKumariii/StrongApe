@@ -1,6 +1,20 @@
+import logging
 import os
+import secrets
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
+from pydantic import Field, model_validator
+
+logger = logging.getLogger(__name__)
+
+# Values that must never be accepted as a real JWT signing key.
+_PLACEHOLDER_SECRETS = {
+    "",
+    "super_secret_development_key",
+    "replace_me_with_a_secure_random_hex_string",
+    "changeme",
+    "secret",
+}
+_MIN_SECRET_LENGTH = 32
 
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _DEFAULT_SQLITE_PATH = os.path.join(_BACKEND_DIR, "strongape.db").replace("\\", "/")
@@ -9,12 +23,25 @@ _DEFAULT_STATIC_DIR = os.path.join(_BACKEND_DIR, "app", "static").replace("\\", 
 
 class Settings(BaseSettings):
     APP_NAME: str = "StrongApe API"
-    DEBUG: bool = True
-    
+    # "production" (default) or "development". Production refuses insecure settings.
+    ENVIRONMENT: str = Field(default="production")
+    DEBUG: bool = False
+    # Log every SQL statement. Off by default: it writes password hashes and chat text to logs.
+    DB_ECHO: bool = False
+
     # Security Config
-    JWT_SECRET_KEY: str = Field(default="super_secret_development_key")
+    # No default: must be set to a long random value (openssl rand -hex 32).
+    JWT_SECRET_KEY: str = Field(default="")
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
+
+    # Comma-separated list of browser origins allowed to call the API and open WebSockets.
+    CORS_ORIGINS: str = Field(
+        default="http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
+    )
+
+    # Rate limiting (requests per window, per client)
+    RATE_LIMIT_ENABLED: bool = True
     
     # DB URL — SQLite by default for local dev; use PostgreSQL in production via .env
     DATABASE_URL: str = Field(default=_DEFAULT_DATABASE_URL)
@@ -40,5 +67,39 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() not in ("development", "dev", "local", "test")
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @model_validator(mode="after")
+    def _check_security_settings(self) -> "Settings":
+        weak = (
+            self.JWT_SECRET_KEY.strip() in _PLACEHOLDER_SECRETS
+            or len(self.JWT_SECRET_KEY) < _MIN_SECRET_LENGTH
+        )
+        if weak:
+            if self.is_production:
+                raise ValueError(
+                    "JWT_SECRET_KEY is missing, a placeholder, or shorter than "
+                    f"{_MIN_SECRET_LENGTH} characters. Set it to a random value "
+                    "(openssl rand -hex 32) in backend/.env."
+                )
+            # Development only: use a throwaway key so nothing is ever signed with a
+            # publicly known secret. Tokens stop working when the server restarts.
+            logger.warning(
+                "JWT_SECRET_KEY not set; using a random per-process key (ENVIRONMENT=%s).",
+                self.ENVIRONMENT,
+            )
+            self.JWT_SECRET_KEY = secrets.token_hex(32)
+        if self.JWT_ALGORITHM not in ("HS256", "HS384", "HS512"):
+            raise ValueError("JWT_ALGORITHM must be one of HS256, HS384, HS512")
+        if self.is_production and "*" in self.cors_origins_list:
+            raise ValueError("CORS_ORIGINS must list explicit origins in production, not '*'")
+        return self
 
 settings = Settings()

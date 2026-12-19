@@ -27,18 +27,32 @@ app = FastAPI(
     title=settings.APP_NAME,
     description="Backend API for StrongApe - the gamified fitness social network",
     version="1.0.0",
-    docs_url="/docs",
-    redoc_url="/redoc"
+    # Interactive API docs only in development
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
 )
 
-# Set CORS middleware
+# CORS: explicit origin allowlist. Auth uses a bearer header, not cookies.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith("/static/"):
+        # Uploaded files are images only; never let a browser run them as a page.
+        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; sandbox")
+    return response
 
 # Register routes
 app.include_router(api_router, prefix="/api")
@@ -49,14 +63,15 @@ from fastapi.staticfiles import StaticFiles
 import os
 uploads_dir = os.path.join(settings.STATIC_DIR, "uploads")
 os.makedirs(uploads_dir, exist_ok=True)
-app.mount("/static", StaticFiles(directory=settings.STATIC_DIR), name="static")
+# Only user uploads are public, not everything under STATIC_DIR.
+app.mount("/static/uploads", StaticFiles(directory=uploads_dir), name="static")
 
 # Register global error handlers
 register_error_handlers(app)
 
 @app.on_event("startup")
 async def on_startup():
-    # Redis degrades gracefully in local dev, but is mandatory in production (DEBUG=False)
+    # Redis degrades gracefully in local dev, but is mandatory in production
     try:
         await presence_store.init_redis()
     except Exception as exc:
@@ -65,7 +80,7 @@ async def on_startup():
             "start Redis with `docker-compose up -d` if needed. Real-time presence disabled. Error: %s",
             exc
         )
-        if not settings.DEBUG:
+        if settings.is_production:
             raise exc
 
     # Database is required; crash startup if it fails
@@ -73,10 +88,11 @@ async def on_startup():
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
     except Exception as exc:
+        # Don't log DATABASE_URL: it contains the database password.
         logger.error(
             "Database connection failed (%s). Check DATABASE_URL in backend/.env — "
             "use SQLite for local dev or start PostgreSQL with `docker-compose up -d`.",
-            settings.DATABASE_URL,
+            type(exc).__name__,
         )
         raise exc
 
@@ -90,5 +106,4 @@ async def root():
     return {
         "app": settings.APP_NAME,
         "status": "healthy",
-        "docs": "/docs"
     }

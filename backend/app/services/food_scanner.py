@@ -51,14 +51,7 @@ class FoodScannerService:
             ]
         )
 
-    async def analyze_food_image(self, image: UploadFile) -> FoodAnalysis:
-        image_content = await image.read()
-
-        content_type = image.content_type or "image/jpeg"
-        if "/" not in content_type:
-            content_type = f"image/{content_type}"
-        if content_type == "image/jpg":
-            content_type = "image/jpeg"
+    async def analyze_food_image(self, image_content: bytes, content_type: str) -> FoodAnalysis:
 
         logger.info("Processing image with content type: %s", content_type)
         logger.info("Image size: %s bytes", len(image_content))
@@ -74,7 +67,11 @@ class FoodScannerService:
         try:
             parsed_info = self._parse_analysis(analysis_text)
         except ValueError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+            logger.warning("Could not parse food analysis: %s", exc)
+            raise HTTPException(
+                status_code=500,
+                detail="Could not read the nutrition analysis. Please try another photo.",
+            ) from exc
 
         if parsed_info["calories"] == 0 or parsed_info["protein"] == 0:
             raise HTTPException(

@@ -5,11 +5,13 @@ from app.routes.deps import get_current_user
 from app.controllers.challenge import ChallengeController
 from app.schemas.challenge import ChallengeCreate, ChallengeOut, UserChallengeOut
 from app.models.user import User
+from app.core.rate_limit import limit_by_user
 from typing import List
 
 router = APIRouter()
 
-@router.post("", response_model=ChallengeOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=ChallengeOut, status_code=status.HTTP_201_CREATED,
+             dependencies=[limit_by_user("challenge_create", 5, 86400)])
 async def create_challenge(
     challenge_in: ChallengeCreate,
     db: AsyncSession = Depends(get_db),
@@ -42,7 +44,7 @@ async def join_challenge(
 @router.post("/{challenge_id}/progress", response_model=UserChallengeOut)
 async def advance_progress(
     challenge_id: int,
-    days: int = Query(1, ge=1, le=30),
+    days: int = Query(1, ge=1, le=30, description="Deprecated and ignored: progress comes from check-ins"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

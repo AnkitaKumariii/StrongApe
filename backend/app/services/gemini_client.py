@@ -119,13 +119,14 @@ def generate_with_parts(parts: list[Any], *, system_instruction: str | None = No
             logger.error("Gemini API error with %s: %s", model_name, exc)
             raise HTTPException(
                 status_code=500,
-                detail=f"Error calling Gemini API ({model_name}): {exc}",
+                detail="The AI service failed to respond. Please try again later.",
             ) from exc
 
     if last_error and is_quota_error(last_error):
         raise HTTPException(status_code=429, detail=friendly_quota_message(last_error))
 
+    logger.error("Gemini API failed on all models: %s", last_error)
     raise HTTPException(
         status_code=500,
-        detail=f"Error calling Gemini API: {last_error}",
+        detail="The AI service failed to respond. Please try again later.",
     )

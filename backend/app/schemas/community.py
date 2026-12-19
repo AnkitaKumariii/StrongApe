@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
+from app.schemas.user import _check_https_url
 from datetime import datetime
 
 class CommunityCreate(BaseModel):
@@ -7,6 +8,11 @@ class CommunityCreate(BaseModel):
     description: str = Field(..., min_length=10, max_length=1000)
     cover_image_url: Optional[str] = None
     category: str = Field(..., min_length=2, max_length=50)
+
+    @field_validator("cover_image_url")
+    @classmethod
+    def _cover(cls, v: Optional[str]) -> Optional[str]:
+        return _check_https_url(v)
 
 class CommunityUpdate(BaseModel):
     name: Optional[str] = Field(None, min_length=3, max_length=100)

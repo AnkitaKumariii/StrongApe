@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.core.errors import BadRequestException
+from app.core.rate_limit import limit_by_user
 from app.models.user import User
 from app.routes.deps import get_current_user
 from app.schemas.workout_routines import WorkoutRoutinesResponse
@@ -22,7 +23,7 @@ def get_workout_service() -> WorkoutRoutinesService:
     return _service
 
 
-@router.post("/generate", response_model=WorkoutRoutinesResponse)
+@router.post("/generate", response_model=WorkoutRoutinesResponse, dependencies=[limit_by_user("workout_ai", 10, 3600)])
 async def generate_workout_routines(
     current_user: User = Depends(get_current_user),
 ):
@@ -44,6 +45,6 @@ async def generate_workout_routines(
         return await service.generate_workout_plan(fitness_profile)
     except HTTPException as exc:
         return WorkoutRoutinesResponse(success=False, error=str(exc.detail))
-    except Exception as exc:
-        logger.error("Error in workout routines endpoint: %s", exc)
-        return WorkoutRoutinesResponse(success=False, error=str(exc))
+    except Exception:
+        logger.exception("Error in workout routines endpoint")
+        return WorkoutRoutinesResponse(success=False, error="Could not generate a workout plan. Please try again.")

@@ -14,6 +14,9 @@ async def test_google_login_flow_new_user(client: AsyncClient):
     mock_response.status_code = 200
     mock_response.json.return_value = {
         "aud": "mock_client_id",
+        "iss": "https://accounts.google.com",
+        "sub": "1234567890",
+        "email_verified": "true",
         "email": "google_ape@example.com",
         "name": "Google Ape",
         "picture": "https://example.com/avatar.jpg"
@@ -32,6 +35,8 @@ async def test_google_login_flow_new_user(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_google_login_flow_invalid_token(client: AsyncClient):
+    original_client_id = settings.GOOGLE_CLIENT_ID
+    settings.GOOGLE_CLIENT_ID = "mock_client_id"
     # Mock response from Google tokeninfo endpoint returning 400
     mock_response = MagicMock()
     mock_response.status_code = 400
@@ -44,6 +49,7 @@ async def test_google_login_flow_invalid_token(client: AsyncClient):
         data = response.json()
         assert "error" in data
         assert data["error"]["message"] == "Invalid Google ID token"
+    settings.GOOGLE_CLIENT_ID = original_client_id
 
 @pytest.mark.asyncio
 async def test_google_config_endpoint(client: AsyncClient):

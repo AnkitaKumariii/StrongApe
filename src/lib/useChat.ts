@@ -118,9 +118,12 @@ export function useChat(threadId: number | null, currentUserId?: number, recipie
 
     let ws: WebSocket;
     try {
-      ws = new WebSocket(
-        `${WS_BASE}/ws/chats/${id}?token=${encodeURIComponent(token)}`
-      );
+      // The token goes in the subprotocol list, not the URL, so it never
+      // lands in server or proxy access logs.
+      ws = new WebSocket(`${WS_BASE}/ws/chats/${id}`, [
+        "strongape.v1",
+        `auth.${token}`,
+      ]);
     } catch (e) {
       console.error("WS URL error:", e);
       return;

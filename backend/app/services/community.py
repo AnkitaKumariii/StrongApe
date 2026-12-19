@@ -56,13 +56,8 @@ class CommunityService:
             m.user_id == current_user_id and m.role == "admin"
             for m in comm.members
         )
-        # Backward compat: if no admin exists yet (legacy community), any member can edit
-        has_any_admin = any(m.role == "admin" for m in comm.members)
-        is_member = any(m.user_id == current_user_id for m in comm.members)
-        if not is_admin and has_any_admin:
+        if not is_admin:
             raise ForbiddenException("Only community admins can edit this community")
-        if not is_member and not is_admin:
-            raise ForbiddenException("Only community members can edit this community")
 
         # Check name uniqueness if name is being changed
         if obj_in.name and obj_in.name != comm.name:
@@ -124,8 +119,7 @@ class CommunityService:
                 m.user_id == current_user_id and m.role == "admin"
                 for m in comm.members
             )
-            # Legacy fallback: if no admin exists, any member can edit
-            effective_admin = is_admin or (is_member and not has_any_admin)
+            effective_admin = is_admin
             results.append({
                 "id": comm.id,
                 "name": comm.name,
