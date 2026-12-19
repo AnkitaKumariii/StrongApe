@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { api } from "@/lib/api";
+import { api, APIError } from "@/lib/api";
 
 export interface User {
   id: number;
@@ -41,6 +41,8 @@ interface AuthContextType {
   loginWithGoogle: (credential: string) => Promise<void>;
 }
 
+const USER_CACHE_KEY = "strongape_user";
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const GUEST_USER: User = {
@@ -59,13 +61,33 @@ export const GUEST_USER: User = {
   created_at: new Date().toISOString()
 };
 
+// Cached profile so a reload can show the page right away while the
+// backend (which may be waking from sleep) answers in the background.
+function readCachedUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(localStorage.getItem("token"));
-  const [loading, setLoading] = useState(true);
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem("token"));
+  // Guests and users with a cached profile see the page immediately;
+  // only a first load with a token and no cache waits for the backend.
+  const [user, setUser] = useState<User | null>(() =>
+    localStorage.getItem("token") ? readCachedUser() : GUEST_USER
+  );
+  const [loading, setLoading] = useState<boolean>(() => user === null);
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [googleClientId, setGoogleClientId] = useState<string>("");
+
+  // Only a rejected token should log the user out; a slow or offline
+  // backend should not.
+  const isAuthError = (error: unknown) =>
+    error instanceof APIError && (error.status === 401 || error.status === 403);
 
   const refreshProfile = async () => {
     try {
@@ -73,42 +95,56 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(userData);
     } catch (error) {
       console.error("Failed to fetch current user profile:", error);
-      logout();
+      if (isAuthError(error)) logout();
     }
   };
 
+  // Keep the cached profile in step with the signed-in user.
   useEffect(() => {
-    const initAuth = async () => {
-      // Fetch the Google config and (if logged in) the user profile in parallel.
-      const configPromise = api.get<{ google_client_id: string }>("/api/auth/config");
-      const profilePromise = token ? api.get<User>("/api/users/me") : null;
+    if (user && user.id !== 0) {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    }
+  }, [user]);
 
-      const [configResult, profileResult] = await Promise.allSettled([
-        configPromise,
-        profilePromise ?? Promise.resolve(null),
-      ]);
+  // Google config is only needed for sign-in, so it never blocks the page.
+  useEffect(() => {
+    api
+      .get<{ google_client_id: string }>("/api/auth/config")
+      .then((config) => {
+        if (config.google_client_id) setGoogleClientId(config.google_client_id);
+      })
+      .catch((error) => console.error("Failed to load Google configuration:", error));
+  }, []);
 
-      // 1. Google Client ID (failure is logged and ignored)
-      if (configResult.status === "fulfilled") {
-        if (configResult.value.google_client_id) {
-          setGoogleClientId(configResult.value.google_client_id);
+  useEffect(() => {
+    let cancelled = false;
+
+    if (!token) return;
+    const cached = readCachedUser();
+
+    api
+      .get<User>("/api/users/me")
+      .then((userData) => {
+        if (!cancelled) setUser(userData);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        console.error("Failed to fetch current user profile:", error);
+        if (isAuthError(error)) {
+          logout();
+        } else if (!cached) {
+          // Backend unreachable and nothing cached: show the guest view,
+          // but keep the token so the next load can try again.
+          setUser(GUEST_USER);
         }
-      } else {
-        console.error("Failed to load Google configuration:", configResult.reason);
-      }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-      // 2. User profile (failure logs and logs out)
-      if (!profilePromise) {
-        setUser(GUEST_USER);
-      } else if (profileResult.status === "fulfilled") {
-        setUser(profileResult.value);
-      } else {
-        console.error("Failed to fetch current user profile:", profileResult.reason);
-        logout();
-      }
-      setLoading(false);
+    return () => {
+      cancelled = true;
     };
-    initAuth();
   }, [token]);
 
   const login = async (usernameOrEmail: string, password: string) => {
@@ -142,6 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = () => {
     localStorage.removeItem("token");
+    localStorage.removeItem(USER_CACHE_KEY);
     setToken(null);
     setUser(GUEST_USER);
   };
