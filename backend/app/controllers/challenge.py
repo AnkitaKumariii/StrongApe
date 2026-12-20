@@ -16,6 +16,7 @@ def _challenge_out(ch: Challenge, counts: Dict[int, int]) -> ChallengeOut:
         total_days=ch.total_days,
         xp_reward=ch.xp_reward,
         is_global=ch.is_global,
+        creator_id=ch.creator_id,
         created_at=ch.created_at,
         participant_count=counts.get(ch.id, 0),
     )
@@ -34,8 +35,8 @@ def _user_challenge_out(uc: UserChallenge, counts: Dict[int, int]) -> UserChalle
 
 class ChallengeController:
     @staticmethod
-    async def create_challenge(db: AsyncSession, challenge_in: ChallengeCreate) -> ChallengeOut:
-        db_ch = await ChallengeService.create_challenge(db=db, obj_in=challenge_in)
+    async def create_challenge(db: AsyncSession, user: User, challenge_in: ChallengeCreate) -> ChallengeOut:
+        db_ch = await ChallengeService.create_challenge(db=db, obj_in=challenge_in, creator_id=user.id)
         return _challenge_out(db_ch, {})
 
     @staticmethod

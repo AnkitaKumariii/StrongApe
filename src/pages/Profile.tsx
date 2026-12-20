@@ -11,6 +11,7 @@ import { XPProgress } from "@/components/domain/XPProgress"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Settings, Edit2, MapPin, Calendar, Award, Activity, Target, Scale, Utensils, Coffee, Candy, ShieldAlert } from "lucide-react"
+import { useNearbyLocation } from "@/lib/nearbyLocation"
 import { useAuth } from "@/context/AuthContext"
 import { api, errorMessage } from "@/lib/api"
 import { useLoader } from "@/lib/useLoader"
@@ -57,14 +58,13 @@ export function Profile() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [fullName, setFullName] = useState("");
   const [gymName, setGymName] = useState("");
-  const [lat, setLat] = useState("");
-  const [lon, setLon] = useState("");
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsError, setSettingsError] = useState("");
   const { theme, toggleTheme } = useTheme();
   const notificationsOn = user?.settings?.notifications !== false;
+  const nearby = useNearbyLocation();
 
   const toggleNotifications = async () => {
     setSettingsError("");
@@ -78,8 +78,6 @@ export function Profile() {
   const openEditDialog = () => {
     setFullName(user?.full_name || "");
     setGymName(user?.gym_name || "");
-    setLat(user?.location_lat !== null ? String(user?.location_lat) : "");
-    setLon(user?.location_lon !== null ? String(user?.location_lon) : "");
     setEditError("");
     setIsEditOpen(true);
   };
@@ -90,22 +88,10 @@ export function Profile() {
     setEditLoading(true);
 
     try {
-      const latVal = lat.trim() ? parseFloat(lat) : null;
-      const lonVal = lon.trim() ? parseFloat(lon) : null;
-
-      if ((latVal !== null && isNaN(latVal)) || (lonVal !== null && isNaN(lonVal))) {
-        throw new Error("Coordinates must be valid numbers.");
-      }
-      if ((latVal === null) !== (lonVal === null)) {
-        throw new Error("Enter both latitude and longitude, or clear both.");
-      }
-
       await updateProfile({
         full_name: fullName,
         // An empty field clears the value (null), rather than being ignored.
         gym_name: gymName.trim() || null,
-        location_lat: latVal,
-        location_lon: lonVal,
       });
 
       setIsEditOpen(false);
@@ -153,7 +139,6 @@ export function Profile() {
                       <span className="flex items-center gap-1">
                         <MapPin className="w-4 h-4" /> 
                         {user?.gym_name || "No gym set"}
-                        {user?.location_lat && ` (${user.location_lat.toFixed(2)}, ${user.location_lon?.toFixed(2)})`}
                       </span>
                       <span className="flex items-center gap-1">
                         <Calendar className="w-4 h-4" /> 
@@ -491,28 +476,6 @@ export function Profile() {
                 className="h-12 rounded-xl border-slate-200"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Latitude</label>
-                <Input
-                  type="text"
-                  placeholder="19.0760"
-                  value={lat}
-                  onChange={(e) => setLat(e.target.value)}
-                  className="h-12 rounded-xl border-slate-200"
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Longitude</label>
-                <Input
-                  type="text"
-                  placeholder="72.8777"
-                  value={lon}
-                  onChange={(e) => setLon(e.target.value)}
-                  className="h-12 rounded-xl border-slate-200"
-                />
-              </div>
-            </div>
             <Button
               type="submit"
               className="w-full h-12 rounded-full font-bold shadow-lg shadow-primary/20 text-base cursor-pointer"
@@ -538,6 +501,25 @@ export function Profile() {
               </span>
               <input type="checkbox" role="switch" checked={notificationsOn} onChange={toggleNotifications} className="w-5 h-5 accent-primary" />
             </label>
+            <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 cursor-pointer">
+              <span>
+                <span className="block font-bold text-slate-900 text-sm">Show me in Nearby</span>
+                <span className="block text-xs text-slate-500">
+                  {nearby.busy
+                    ? "Saving..."
+                    : "Shares an area of about 1 km. Turning it off deletes your saved location."}
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={nearby.hasLocation}
+                disabled={nearby.busy}
+                onChange={() => (nearby.hasLocation ? nearby.stop() : nearby.share())}
+                className="w-5 h-5 accent-primary"
+              />
+            </label>
+            {nearby.error && <p role="alert" className="text-xs font-bold text-red-600">{nearby.error}</p>}
             <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 cursor-pointer">
               <span>
                 <span className="block font-bold text-slate-900 text-sm">Dark mode</span>
