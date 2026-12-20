@@ -4,13 +4,13 @@ import { gsap } from 'gsap';
 import './DotGrid.css';
 import { useIsVisible, usePrefersReducedMotion } from '@/lib/motion';
 
-const throttle = (func: (...args: any[]) => void, limit: number) => {
+const throttle = <A extends unknown[]>(func: (...args: A) => void, limit: number) => {
   let lastCall = 0;
-  return function (this: any, ...args: any[]) {
+  return (...args: A) => {
     const now = performance.now();
     if (now - lastCall >= limit) {
       lastCall = now;
-      func.apply(this, args);
+      func(...args);
     }
   };
 };
@@ -183,7 +183,7 @@ const DotGrid: React.FC<DotGridProps> = ({
     let ro: ResizeObserver | null = null;
     if ('ResizeObserver' in window) {
       ro = new ResizeObserver(buildGrid);
-      wrapperRef.current && ro.observe(wrapperRef.current);
+      if (wrapperRef.current) ro.observe(wrapperRef.current);
     } else {
       (window as Window).addEventListener('resize', buildGrid);
     }
@@ -280,12 +280,12 @@ const DotGrid: React.FC<DotGridProps> = ({
     };
 
     const throttledMove = throttle(onMove, 50);
-    window.addEventListener('mousemove', throttledMove as any, { passive: true });
-    window.addEventListener('click', onClick as any);
+    window.addEventListener('mousemove', throttledMove, { passive: true });
+    window.addEventListener('click', onClick);
 
     return () => {
-      window.removeEventListener('mousemove', throttledMove as any);
-      window.removeEventListener('click', onClick as any);
+      window.removeEventListener('mousemove', throttledMove);
+      window.removeEventListener('click', onClick);
     };
   }, [maxSpeed, speedTrigger, proximity, resistance, returnDuration, shockRadius, shockStrength, visible, reduced]);
 

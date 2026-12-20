@@ -4,10 +4,8 @@ import { ShuffleHero } from "@/components/ui/shuffle-hero"
 import { Layout } from "@/components/layout/Layout"
 import { XPProgress } from "@/components/domain/XPProgress"
 import { UserCard } from "@/components/domain/UserCard"
-import { WorkoutPost } from "@/components/domain/WorkoutPost"
 import { LazySection } from "@/components/ui/lazy-section"
 import { PostCarousel } from "@/components/domain/PostCarousel"
-import { EncryptedText } from "@/components/ui/encrypted-text"
 import { Meteors } from "@/components/ui/meteors"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card"
@@ -15,9 +13,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Link, useNavigate } from "react-router-dom"
-import { Trophy, Activity, Target, Flame, Dumbbell, ScanLine, Image as ImageIcon, ListChecks } from "lucide-react"
+import { Trophy, Activity, Target, Flame, Image as ImageIcon, ListChecks } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
-import { api } from "@/lib/api"
+import { api, errorMessage } from "@/lib/api"
+import { useLoader } from "@/lib/useLoader"
 import { localDateISO } from "@/lib/utils"
 
 // Below-the-fold sections (and gsap, which they use) load only when scrolled near.
@@ -174,10 +173,13 @@ export function Dashboard() {
   const navigate = useNavigate();
 
   // States
-  const [posts, setPosts] = useState<Post[]>([]);
-  const [visiblePostsCount, setVisiblePostsCount] = useState(5);
+  // The feed needs a signed-in user: load it once signed in, and again after login.
+  const { data: posts, setData: setPosts, loading: feedLoading, reload: fetchFeed } = useLoader<Post[]>(
+    token ? `feed:${token}` : null,
+    () => api.get<Post[]>("/api/posts?limit=20"),
+    [],
+  );
   const [isPostFocused, setIsPostFocused] = useState(false);
-  const [feedLoading, setFeedLoading] = useState(true);
 
   const [postContent, setPostContent] = useState("");
   const [postSubmitting, setPostSubmitting] = useState(false);
@@ -228,27 +230,6 @@ export function Dashboard() {
   const [logError, setLogError] = useState("");
   const [celebration, setCelebration] = useState("");
 
-  const fetchFeed = async () => {
-    try {
-      setFeedLoading(true);
-      const data = await api.get<Post[]>("/api/posts?limit=20");
-      setPosts(data);
-    } catch (err) {
-      console.error("Failed to fetch feed posts:", err);
-    } finally {
-      setFeedLoading(false);
-    }
-  };
-
-  // The feed needs a signed-in user: load it once signed in, and again after login.
-  useEffect(() => {
-    if (!token) {
-      setFeedLoading(false);
-      return;
-    }
-    fetchFeed();
-  }, [token]);
-
   // Nearby partners need an authenticated user; skip for guests (id 0) and
   // re-run once auth resolves to a real user id.
   // Loading/list state is derived for guests so no setState runs in the effect.
@@ -295,13 +276,13 @@ export function Dashboard() {
         media_url: mediaUrl
       });
       // Prepend the new post locally to avoid full page refetch
-      setPosts([newPost, ...posts]);
+      setPosts((prev) => [newPost, ...prev]);
       setPostContent("");
       setSelectedFile(null);
       setPreviewUrl(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to create post:", err);
-      setFileError(err.message || "Failed to create post.");
+      setFileError(errorMessage(err, "Failed to create post."));
     } finally {
       setPostSubmitting(false);
     }
@@ -310,8 +291,8 @@ export function Dashboard() {
   const handleLikeToggle = async (postId: number) => {
     try {
       const response = await api.post<{ liked: boolean; likes_count: number }>(`/api/posts/${postId}/like`);
-      setPosts(
-        posts.map((post) =>
+      setPosts((prev) =>
+        prev.map((post) =>
           post.id === postId
             ? { ...post, has_liked: response.liked, likes_count: response.likes_count }
             : post
@@ -325,7 +306,7 @@ export function Dashboard() {
   const handleDeletePost = async (postId: number) => {
     try {
       await api.delete(`/api/posts/${postId}`);
-      setPosts(posts.filter((post) => post.id !== postId));
+      setPosts((prev) => prev.filter((post) => post.id !== postId));
     } catch (err) {
       console.error("Failed to delete post:", err);
     }
@@ -361,9 +342,9 @@ export function Dashboard() {
 
       // Refresh data
       await refreshProfile();
-      await fetchFeed();
-    } catch (err: any) {
-      setLogError(err.message || "Failed to log check-in. Note: You can only check in once per day!");
+      fetchFeed();
+    } catch (err) {
+      setLogError(errorMessage(err, "Failed to log check-in. Note: You can only check in once per day!"));
     } finally {
       setLogLoading(false);
     }

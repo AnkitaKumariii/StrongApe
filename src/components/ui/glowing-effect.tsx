@@ -19,7 +19,6 @@ export const GlowingEffect = ({
   glow = true,
   disabled = false,
   proximity = 64,
-  inactiveZone = 0.01,
 }: GlowingEffectProps) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseX = useMotionValue(0);

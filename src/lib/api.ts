@@ -5,9 +5,9 @@ export const UNAUTHORIZED_EVENT = "strongape:unauthorized";
 
 export class APIError extends Error {
   status: number;
-  data: any;
+  data: unknown;
 
-  constructor(message: string, status: number, data: any) {
+  constructor(message: string, status: number, data: unknown) {
     super(message);
     this.name = "APIError";
     this.status = status;
@@ -57,9 +57,9 @@ async function request<T>(
     if (errorData && errorData.error) {
       if (Array.isArray(errorData.error.details)) {
         message = errorData.error.details
-          .map((d: any) => {
+          .map((d: { loc?: (string | number)[]; msg: string }) => {
             const field = d.loc ? d.loc[d.loc.length - 1] : "";
-            const formattedField = field ? field.charAt(0).toUpperCase() + field.slice(1).replace("_", " ") : "";
+            const formattedField = typeof field === "string" && field ? field.charAt(0).toUpperCase() + field.slice(1).replace("_", " ") : "";
             return formattedField ? `${formattedField}: ${d.msg}` : d.msg;
           })
           .join(", ");
@@ -85,21 +85,21 @@ export const api = {
   get: <T>(path: string, options?: RequestInit) =>
     request<T>(path, { ...options, method: "GET" }),
     
-  post: <T>(path: string, body?: any, options?: RequestInit) =>
+  post: <T>(path: string, body?: unknown, options?: RequestInit) =>
     request<T>(path, {
       ...options,
       method: "POST",
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
     
-  patch: <T>(path: string, body?: any, options?: RequestInit) =>
+  patch: <T>(path: string, body?: unknown, options?: RequestInit) =>
     request<T>(path, {
       ...options,
       method: "PATCH",
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
     
-  put: <T>(path: string, body?: any, options?: RequestInit) =>
+  put: <T>(path: string, body?: unknown, options?: RequestInit) =>
     request<T>(path, {
       ...options,
       method: "PUT",
@@ -109,3 +109,10 @@ export const api = {
   delete: <T>(path: string, options?: RequestInit) =>
     request<T>(path, { ...options, method: "DELETE" }),
 };
+
+/** A readable message from anything a `catch` receives. */
+export function errorMessage(err: unknown, fallback = "Something went wrong. Please try again."): string {
+  if (err instanceof Error && err.message) return err.message
+  if (typeof err === "string" && err) return err
+  return fallback
+}

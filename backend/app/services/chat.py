@@ -30,6 +30,7 @@ class ChatService:
             .where(ChatThreadParticipant.user_id.in_([user_id_1, user_id_2]))
             .group_by(ChatThreadParticipant.thread_id)
             .having(func.count(ChatThreadParticipant.user_id) == 2)
+            .order_by(ChatThreadParticipant.thread_id)
         )
         existing_threads_res = await db.execute(stmt)
         existing_thread_id = existing_threads_res.scalars().first()
@@ -54,11 +55,20 @@ class ChatService:
         p2 = ChatThreadParticipant(thread_id=new_thread.id, user_id=user_id_2)
         db.add_all([p1, p2])
         await db.commit()
-        
+
+        # Two requests at once (a double click, or both users at the same moment) can
+        # each create a thread. Keep the oldest one and drop ours if we lost the race.
+        thread_id = new_thread.id
+        oldest_id = (await db.execute(stmt)).scalars().first()
+        if oldest_id is not None and oldest_id != thread_id:
+            await db.delete(new_thread)
+            await db.commit()
+            thread_id = oldest_id
+
         # Retrieve full object
         result = await db.execute(
             select(ChatThread)
-            .where(ChatThread.id == new_thread.id)
+            .where(ChatThread.id == thread_id)
             .options(selectinload(ChatThread.participants).selectinload(ChatThreadParticipant.user))
         )
         return result.scalars().first()

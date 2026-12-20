@@ -39,7 +39,7 @@ export const ShuffleHero = ({ username, isGuest, onLogWorkoutClick }: { username
   );
 };
 
-const shuffle = (array: any[]) => {
+const shuffle = <T,>(array: T[]): T[] => {
   let currentIndex = array.length,
     randomIndex;
 

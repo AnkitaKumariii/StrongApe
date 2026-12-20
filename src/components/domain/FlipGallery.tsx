@@ -52,6 +52,8 @@ export function FlipGallery({
 
   const { contextSafe } = useGSAP({ scope: appRef })
 
+  // contextSafe only wraps the handler; the refs are read when it runs, not during render.
+  // eslint-disable-next-line react-hooks/refs
   const killGalleryTweens = contextSafe(() => {
     const cards = getCards()
     gsap.killTweensOf([
@@ -62,6 +64,8 @@ export function FlipGallery({
     ])
   })
 
+  // contextSafe only wraps the handler; the refs are read when it runs, not during render.
+  // eslint-disable-next-line react-hooks/refs
   const hideDetails = contextSafe(() => {
     const activeCard = activeCardRef.current
     if (!activeCard || !chosenRef.current || !chosenDetailsRef.current) return
@@ -102,6 +106,8 @@ export function FlipGallery({
     activeCardRef.current = null
   })
 
+  // contextSafe only wraps the handler; the refs are read when it runs, not during render.
+  // eslint-disable-next-line react-hooks/refs
   const showDetails = contextSafe((card: HTMLElement) => {
     if (activeCardRef.current === card) return
     if (!chosenRef.current || !chosenDetailsRef.current || !chosenImageRef.current) return

@@ -98,14 +98,6 @@ async def mark_offline(user_id: int, thread_id: int, connection_id: str) -> None
     await redis_client.zrem(key, f"{connection_id}:{thread_id}")
 
 
-async def is_online(user_id: int) -> bool:
-    """Return True if the user has at least one active WS connection."""
-    if not redis_client:
-        return False
-    key = f"presence:{user_id}"
-    await _clean_stale(key)
-    return await redis_client.zcard(key) > 0
-
 async def is_online_in_thread(user_id: int, thread_id: int) -> bool:
     """Return True if the user is connected to a specific thread."""
     if not redis_client:
@@ -120,23 +112,3 @@ async def is_online_in_thread(user_id: int, thread_id: int) -> bool:
     return False
 
 
-async def online_users(limit: int = 100) -> set[int]:
-    """Return a set of up to `limit` currently online user IDs."""
-    if not redis_client:
-        return set()
-    
-    users = set()
-    now = time.time()
-    async for key in redis_client.scan_iter(match="presence:*"):
-        await redis_client.zremrangebyscore(key, "-inf", now)
-        if await redis_client.zcard(key) > 0:
-            try:
-                user_id = int(key.split(":")[1])
-                users.add(user_id)
-            except (ValueError, IndexError):
-                continue
-            if len(users) >= limit:
-                break
-        else:
-            await redis_client.delete(key)
-    return users

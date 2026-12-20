@@ -60,7 +60,6 @@ export function WorkoutPost({
   comments,
   isLiked,
   onLikeToggle,
-  index = 0,
   isAuthor = false,
   onDelete,
   authorId,

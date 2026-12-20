@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { Card, CardContent } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Trophy, Flame, MapPin } from "lucide-react"
 import { api } from "@/lib/api"
+import { useLoader } from "@/lib/useLoader"
 import { useAuth } from "@/context/AuthContext"
 
 interface LeaderboardUser {
@@ -19,29 +19,12 @@ interface LeaderboardUser {
 
 export function Leaderboard() {
   const { token } = useAuth();
-  const [users, setUsers] = useState<LeaderboardUser[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchLeaderboard = async () => {
-    try {
-      setLoading(true);
-      const data = await api.get<LeaderboardUser[]>("/api/users/leaderboard?limit=25");
-      setUsers(data);
-    } catch (err) {
-      console.error("Failed to fetch leaderboard:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Needs a signed-in user; re-run after login.
-  useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    fetchLeaderboard();
-  }, [token]);
+  // Needs a signed-in user; loads again after login.
+  const { data: users, loading } = useLoader<LeaderboardUser[]>(
+    token ? `leaderboard:${token}` : null,
+    () => api.get<LeaderboardUser[]>("/api/users/leaderboard?limit=25"),
+    [],
+  );
 
   const getRankIcon = (rank: number) => {
     if (rank === 1) return <span className="text-2xl">🥇</span>;
