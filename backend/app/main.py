@@ -13,12 +13,13 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import AsyncSessionLocal, Base, engine
+from app.core.database import AsyncSessionLocal
+from app.core.migrations import run_migrations
 from app.services.challenge import ChallengeService
 from app.core.errors import register_error_handlers
 from app.routes.api import api_router
 from app.routes.ws_chats import ws_router
-import app.models  # noqa: F401 — register all ORM models before create_all
+import app.models  # noqa: F401 — register all ORM models
 from app.services import presence as presence_store
 
 
@@ -84,8 +85,7 @@ async def on_startup():
 
     # Database is required; crash startup if it fails
     try:
-        async with engine.begin() as conn:
-            await conn.run_sync(Base.metadata.create_all)
+        await run_migrations()
         async with AsyncSessionLocal() as db:
             await ChallengeService.ensure_default_challenges(db)
     except Exception as exc:

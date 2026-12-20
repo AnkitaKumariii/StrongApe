@@ -14,7 +14,7 @@ class User(Base):
     
     avatar_url = Column(String, nullable=True)
     level = Column(Integer, default=1, nullable=False)
-    xp = Column(Integer, default=0, nullable=False)
+    xp = Column(Integer, default=0, nullable=False, index=True)  # leaderboard order
     
     current_streak = Column(Integer, default=0, nullable=False)
     last_checkin = Column(Date, nullable=True)

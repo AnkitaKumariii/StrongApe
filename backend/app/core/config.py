@@ -53,10 +53,10 @@ class Settings(BaseSettings):
 
     # Google Gemini (Food Scanner & Workout Routines)
     GEMINI_API_KEY: str = Field(default="")
-    GEMINI_MODEL: str = Field(default="gemini-2.5-flash")
-    GEMINI_FALLBACK_MODELS: str = Field(
-        default="gemini-2.5-flash-lite"
-    )
+    # gemini-2.5-flash and gemini-2.5-flash-lite were retired in December 2026; the API
+    # names gemini-3.5-flash-lite as the replacement. Unknown names are skipped at runtime.
+    GEMINI_MODEL: str = Field(default="gemini-3.5-flash-lite")
+    GEMINI_FALLBACK_MODELS: str = Field(default="gemini-3.5-flash")
 
     # Supabase Storage configuration for sharing media
     SUPABASE_URL: str = Field(default="")

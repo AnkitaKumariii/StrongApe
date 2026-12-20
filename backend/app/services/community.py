@@ -100,70 +100,67 @@ class CommunityService:
         }
 
     @staticmethod
-    async def list_communities(
-        db: AsyncSession, current_user_id: int, category: Optional[str] = None
-    ) -> List[dict]:
-        query = select(Community).options(selectinload(Community.members))
-        if category:
-            query = query.where(Community.category == category)
-            
-        result = await db.execute(query)
-        communities = result.scalars().all()
-        
-        results = []
-        for comm in communities:
-            member_count = len(comm.members)
-            is_member = any(m.user_id == current_user_id for m in comm.members)
-            has_any_admin = any(m.role == "admin" for m in comm.members)
-            is_admin = any(
-                m.user_id == current_user_id and m.role == "admin"
-                for m in comm.members
+    async def _serialize_many(db: AsyncSession, communities, user_id: int, joined: bool = False) -> List[dict]:
+        """Member counts and the user's role, counted in the database."""
+        ids = [c.id for c in communities]
+        counts: dict = {}
+        roles: dict = {}
+        if ids:
+            rows = await db.execute(
+                select(CommunityMember.community_id, func.count())
+                .where(CommunityMember.community_id.in_(ids))
+                .group_by(CommunityMember.community_id)
             )
-            effective_admin = is_admin
-            results.append({
+            counts = {cid: int(n) for cid, n in rows.all()}
+            rows = await db.execute(
+                select(CommunityMember.community_id, CommunityMember.role)
+                .where(CommunityMember.community_id.in_(ids), CommunityMember.user_id == user_id)
+            )
+            roles = dict(rows.all())
+        return [
+            {
                 "id": comm.id,
                 "name": comm.name,
                 "description": comm.description,
                 "cover_image_url": comm.cover_image_url,
                 "category": comm.category,
                 "created_at": comm.created_at,
-                "member_count": member_count,
-                "is_member": is_member,
-                "is_admin": effective_admin,
-            })
-            
-        return results
+                "member_count": counts.get(comm.id, 0),
+                "is_member": joined or comm.id in roles,
+                "is_admin": roles.get(comm.id) == "admin",
+            }
+            for comm in communities
+        ]
 
     @staticmethod
-    async def list_joined_communities(db: AsyncSession, user_id: int) -> List[dict]:
+    async def list_communities(
+        db: AsyncSession,
+        current_user_id: int,
+        category: Optional[str] = None,
+        limit: int = 50,
+        skip: int = 0,
+    ) -> List[dict]:
+        query = select(Community)
+        if category:
+            query = query.where(Community.category == category)
+        result = await db.execute(
+            query.order_by(Community.created_at.desc(), Community.id.desc()).offset(skip).limit(limit)
+        )
+        return await CommunityService._serialize_many(db, result.scalars().all(), current_user_id)
+
+    @staticmethod
+    async def list_joined_communities(
+        db: AsyncSession, user_id: int, limit: int = 100, skip: int = 0
+    ) -> List[dict]:
         result = await db.execute(
             select(Community)
             .join(CommunityMember, Community.id == CommunityMember.community_id)
             .where(CommunityMember.user_id == user_id)
-            .options(selectinload(Community.members))
+            .order_by(CommunityMember.joined_at.desc(), Community.id.desc())
+            .offset(skip)
+            .limit(limit)
         )
-        communities = result.scalars().all()
-        
-        results = []
-        for comm in communities:
-            member_count = len(comm.members)
-            is_admin = any(
-                m.user_id == user_id and m.role == "admin"
-                for m in comm.members
-            )
-            results.append({
-                "id": comm.id,
-                "name": comm.name,
-                "description": comm.description,
-                "cover_image_url": comm.cover_image_url,
-                "category": comm.category,
-                "created_at": comm.created_at,
-                "member_count": member_count,
-                "is_member": True,
-                "is_admin": is_admin,
-            })
-            
-        return results
+        return await CommunityService._serialize_many(db, result.scalars().all(), user_id, joined=True)
 
     @staticmethod
     async def join_community(db: AsyncSession, community_id: int, user_id: int) -> CommunityMember:

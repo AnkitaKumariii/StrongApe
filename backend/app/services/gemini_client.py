@@ -61,12 +61,12 @@ def friendly_quota_message(last_error: Exception) -> str:
     if "limit: 0" in str(last_error).lower():
         return (
             "Gemini API quota is unavailable for your project. "
-            "Use gemini-2.5-flash in backend/.env, or enable billing at "
+            "Check GEMINI_MODEL in backend/.env, or enable billing at "
             "https://aistudio.google.com/apikey"
         )
     return (
         "Gemini API rate limit reached. Please wait a minute and try again, "
-        "or switch to gemini-2.5-flash-lite in backend/.env for higher free-tier limits."
+        "or set a lighter model in GEMINI_MODEL (backend/.env) for higher free-tier limits."
     )
 
 

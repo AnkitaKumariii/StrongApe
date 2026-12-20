@@ -182,7 +182,9 @@ export function WorkoutPost({
             <motion.img 
               src={fullMediaUrl} 
               alt="Post media" 
-              className="w-full h-auto object-cover max-h-96"
+              loading="lazy"
+              decoding="async"
+              className="w-full h-auto object-cover max-h-96 aspect-[4/3]"
               whileHover={{ scale: 1.03 }}
               transition={{ type: "spring", stiffness: 400, damping: 25 }}
             />

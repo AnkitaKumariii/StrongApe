@@ -2,7 +2,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
-from sqlalchemy import func
+from sqlalchemy import func, update
 from app.models.chat import ChatThread, ChatThreadParticipant, ChatMessage
 from app.models.user import User
 from app.schemas.chat import ChatMessageCreate
@@ -65,80 +65,103 @@ class ChatService:
 
     @staticmethod
     async def list_threads(db: AsyncSession, user_id: int) -> List[dict]:
-        # Get thread IDs the user belongs to
-        user_threads_stmt = select(ChatThreadParticipant.thread_id).where(ChatThreadParticipant.user_id == user_id)
-        
+        """The user's threads with partner, last message and unread count.
+
+        Uses three small queries instead of loading every message of every thread.
+        """
+        user_threads = select(ChatThreadParticipant.thread_id).where(ChatThreadParticipant.user_id == user_id)
+
         result = await db.execute(
             select(ChatThread)
-            .where(ChatThread.id.in_(user_threads_stmt))
-            .options(
-                selectinload(ChatThread.participants).selectinload(ChatThreadParticipant.user),
-                selectinload(ChatThread.messages)
-            )
+            .where(ChatThread.id.in_(user_threads))
+            .options(selectinload(ChatThread.participants).selectinload(ChatThreadParticipant.user))
         )
         threads = result.scalars().all()
-        
+        if not threads:
+            return []
+        thread_ids = [t.id for t in threads]
+
+        # Message ids only grow, so the highest id in a thread is its newest message.
+        last_ids = (
+            select(func.max(ChatMessage.id))
+            .where(ChatMessage.thread_id.in_(thread_ids))
+            .group_by(ChatMessage.thread_id)
+        )
+        last_rows = await db.execute(select(ChatMessage).where(ChatMessage.id.in_(last_ids)))
+        last_by_thread = {m.thread_id: m for m in last_rows.scalars().all()}
+
+        unread_rows = await db.execute(
+            select(ChatMessage.thread_id, func.count())
+            .where(
+                ChatMessage.thread_id.in_(thread_ids),
+                ChatMessage.sender_id != user_id,
+                ChatMessage.is_read.is_(False),
+            )
+            .group_by(ChatMessage.thread_id)
+        )
+        unread_by_thread = {tid: int(n) for tid, n in unread_rows.all()}
+
         results = []
         for t in threads:
-            # Participants list (exclude the current user from list of chat partners, or list everyone)
             partners = [p.user for p in t.participants if p.user_id != user_id]
-            # Fallback to display the whole participant list if empty
             if not partners:
                 partners = [p.user for p in t.participants]
-                
-            # Last message
-            last_msg = None
-            if t.messages:
-                # Sort messages by created_at desc or id desc locally
-                sorted_msgs = sorted(t.messages, key=lambda m: m.created_at, reverse=True)
-                last_msg = sorted_msgs[0]
-                
-            # Unread count (messages sent by others to this thread that are is_read=False)
-            unread_count = sum(1 for m in t.messages if m.sender_id != user_id and not m.is_read)
-            
             results.append({
                 "id": t.id,
                 "created_at": t.created_at,
                 "participants": partners,
-                "last_message": last_msg,
-                "unread_count": unread_count
+                "last_message": last_by_thread.get(t.id),
+                "unread_count": unread_by_thread.get(t.id, 0),
             })
-            
-        # Sort threads by last message created_at desc or thread created_at desc
+
         results.sort(
             key=lambda x: x["last_message"].created_at if x["last_message"] else x["created_at"],
-            reverse=True
+            reverse=True,
         )
         return results
 
     @staticmethod
-    async def get_thread_messages(db: AsyncSession, thread_id: int, user_id: int) -> List[ChatMessage]:
-        # Verify user is participant
+    async def get_thread_messages(
+        db: AsyncSession,
+        thread_id: int,
+        user_id: int,
+        limit: int = 200,
+        before_id: Optional[int] = None,
+    ) -> List[ChatMessage]:
+        """The newest `limit` messages (oldest first), or older ones with `before_id`."""
         part_check = await db.execute(
             select(ChatThreadParticipant).where(
-                (ChatThreadParticipant.thread_id == thread_id) & 
+                (ChatThreadParticipant.thread_id == thread_id) &
                 (ChatThreadParticipant.user_id == user_id)
             )
         )
         if not part_check.scalars().first():
             raise ForbiddenException("You do not have access to this chat thread")
-            
-        # Get messages
+
+        query = select(ChatMessage).where(ChatMessage.thread_id == thread_id)
+        if before_id is not None:
+            query = query.where(ChatMessage.id < before_id)
         msg_result = await db.execute(
-            select(ChatMessage)
-            .where(ChatMessage.thread_id == thread_id)
-            .order_by(ChatMessage.created_at.asc())
+            query.order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)
         )
-        messages = list(msg_result.scalars().all())
-        
-        # Mark messages sent by others as read
-        unread_messages = [m for m in messages if m.sender_id != user_id and not m.is_read]
-        if unread_messages:
-            for m in unread_messages:
-                m.is_read = True
-                db.add(m)
+        messages = list(reversed(msg_result.scalars().all()))
+
+        # Opening the thread marks everything others sent as read, in one statement.
+        if before_id is None and any(m.sender_id != user_id and not m.is_read for m in messages):
+            await db.execute(
+                update(ChatMessage)
+                .where(
+                    ChatMessage.thread_id == thread_id,
+                    ChatMessage.sender_id != user_id,
+                    ChatMessage.is_read.is_(False),
+                )
+                .values(is_read=True)
+            )
             await db.commit()
-            
+            for m in messages:
+                if m.sender_id != user_id:
+                    m.is_read = True
+
         return messages
 
     @staticmethod

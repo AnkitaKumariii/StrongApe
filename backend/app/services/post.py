@@ -42,7 +42,7 @@ class PostService:
         post_type: Optional[str] = None,
     ) -> List[dict]:
         # Query posts sorted by date, optionally for one author and/or type
-        query = select(Post).options(selectinload(Post.author), selectinload(Post.likes))
+        query = select(Post).options(selectinload(Post.author))
         if author_id is not None:
             query = query.where(Post.user_id == author_id)
         if post_type is not None:
@@ -55,8 +55,11 @@ class PostService:
 
     @staticmethod
     async def _serialize(db: AsyncSession, posts, current_user_id: int) -> List[dict]:
+        # Count likes and comments in the database instead of loading every like row.
         ids = [p.id for p in posts]
         comment_counts: dict = {}
+        like_counts: dict = {}
+        liked: set = set()
         if ids:
             rows = await db.execute(
                 select(PostComment.post_id, func.count())
@@ -64,6 +67,17 @@ class PostService:
                 .group_by(PostComment.post_id)
             )
             comment_counts = {pid: int(n) for pid, n in rows.all()}
+            rows = await db.execute(
+                select(PostLike.post_id, func.count())
+                .where(PostLike.post_id.in_(ids))
+                .group_by(PostLike.post_id)
+            )
+            like_counts = {pid: int(n) for pid, n in rows.all()}
+            rows = await db.execute(
+                select(PostLike.post_id)
+                .where(PostLike.post_id.in_(ids), PostLike.user_id == current_user_id)
+            )
+            liked = set(rows.scalars().all())
 
         feed_posts = []
         for post in posts:
@@ -76,8 +90,8 @@ class PostService:
                 "media_url": post.media_url,
                 "created_at": post.created_at,
                 "author": post.author,
-                "likes_count": len(post.likes),
-                "has_liked": any(like.user_id == current_user_id for like in post.likes),
+                "likes_count": like_counts.get(post.id, 0),
+                "has_liked": post.id in liked,
                 "comments_count": comment_counts.get(post.id, 0),
             })
         return feed_posts
@@ -87,7 +101,7 @@ class PostService:
         result = await db.execute(
             select(Post)
             .where(Post.id == post_id)
-            .options(selectinload(Post.author), selectinload(Post.likes))
+            .options(selectinload(Post.author))
         )
         post = result.scalars().first()
         if not post:

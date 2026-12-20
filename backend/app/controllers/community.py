@@ -31,14 +31,18 @@ class CommunityController:
 
     @staticmethod
     async def list_communities(
-        db: AsyncSession, user: User, category: Optional[str] = None
+        db: AsyncSession, user: User, category: Optional[str] = None, limit: int = 50, skip: int = 0
     ) -> List[CommunityOut]:
-        data = await CommunityService.list_communities(db=db, current_user_id=user.id, category=category)
+        data = await CommunityService.list_communities(
+            db=db, current_user_id=user.id, category=category, limit=limit, skip=skip
+        )
         return [CommunityOut(**d) for d in data]
 
     @staticmethod
-    async def list_joined_communities(db: AsyncSession, user: User) -> List[CommunityOut]:
-        data = await CommunityService.list_joined_communities(db=db, user_id=user.id)
+    async def list_joined_communities(
+        db: AsyncSession, user: User, limit: int = 100, skip: int = 0
+    ) -> List[CommunityOut]:
+        data = await CommunityService.list_joined_communities(db=db, user_id=user.id, limit=limit, skip=skip)
         return [CommunityOut(**d) for d in data]
 
     @staticmethod

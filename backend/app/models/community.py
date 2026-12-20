@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime
+from sqlalchemy import Index, Column, Integer, String, Text, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -19,6 +19,7 @@ class Community(Base):
 
 class CommunityMember(Base):
     __tablename__ = "community_members"
+    __table_args__ = (Index("ix_community_members_user_id", "user_id"),)
 
     community_id = Column(Integer, ForeignKey("communities.id", ondelete="CASCADE"), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)

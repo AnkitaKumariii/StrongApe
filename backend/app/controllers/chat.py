@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.chat import ChatService
 from app.schemas.chat import ChatThreadOut, ChatMessageOut, ChatMessageCreate
 from app.models.user import User
-from typing import List
+from typing import List, Optional
 
 class ChatController:
     @staticmethod
@@ -45,8 +45,12 @@ class ChatController:
         return results
 
     @staticmethod
-    async def get_messages(db: AsyncSession, user: User, thread_id: int) -> List[ChatMessageOut]:
-        messages = await ChatService.get_thread_messages(db=db, thread_id=thread_id, user_id=user.id)
+    async def get_messages(
+        db: AsyncSession, user: User, thread_id: int, limit: int = 200, before_id: Optional[int] = None
+    ) -> List[ChatMessageOut]:
+        messages = await ChatService.get_thread_messages(
+            db=db, thread_id=thread_id, user_id=user.id, limit=limit, before_id=before_id
+        )
         return [ChatMessageOut.model_validate(m) for m in messages]
 
     @staticmethod

@@ -116,6 +116,17 @@ Ensure you have the following installed on your system:
     *   **Interactive Swagger Docs**: `http://127.0.0.1:8000/docs`
     *   **Alternative ReDoc**: `http://127.0.0.1:8000/redoc`
 
+#### Database migrations
+The schema is managed with [Alembic](https://alembic.sqlalchemy.org/) (`backend/migrations/`). The server runs `alembic upgrade head` on every start, so a deploy updates the database by itself, and databases made by older versions (before migrations) are upgraded without losing data.
+
+When you change a model, add a migration and commit it:
+```bash
+cd backend
+alembic revision --autogenerate -m "describe the change"
+# review the new file in migrations/versions/, then
+alembic upgrade head
+```
+
 ### 3. Frontend Setup
 1.  Navigate to the project root directory.
 2.  Install NPM dependencies:
