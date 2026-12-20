@@ -178,6 +178,11 @@ export function Dashboard() {
   // File Upload States
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Free the preview's memory when it is replaced or the page closes.
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -192,6 +197,12 @@ export function Dashboard() {
       const ext = file.name.split('.').pop()?.toLowerCase();
       if (!validTypes.includes(file.type) || !["jpg", "jpeg", "png"].includes(ext || "")) {
         setFileError("Only JPG and PNG files are allowed.");
+        setSelectedFile(null);
+        setPreviewUrl(null);
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        setFileError("Image must be 5 MB or smaller.");
         setSelectedFile(null);
         setPreviewUrl(null);
         return;

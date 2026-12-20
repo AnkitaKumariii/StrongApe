@@ -2,7 +2,9 @@ import asyncio
 import logging
 import re
 
-from fastapi import HTTPException, UploadFile
+from typing import Optional
+
+from fastapi import HTTPException
 
 from app.schemas.food_scanner import FoodAnalysis, NutritionInfo
 from app.services.gemini_client import generate_with_parts
@@ -73,12 +75,6 @@ class FoodScannerService:
                 detail="Could not read the nutrition analysis. Please try another photo.",
             ) from exc
 
-        if parsed_info["calories"] == 0 or parsed_info["protein"] == 0:
-            raise HTTPException(
-                status_code=500,
-                detail="Failed to extract nutritional values from analysis",
-            )
-
         return FoodAnalysis(
             food_items=parsed_info["food_items"],
             nutrition=NutritionInfo(
@@ -94,10 +90,10 @@ class FoodScannerService:
     def _parse_analysis(self, text: str) -> dict:
         result = {
             "food_items": [],
-            "calories": 0.0,
-            "protein": 0.0,
-            "carbs": 0.0,
-            "fat": 0.0,
+            "calories": None,
+            "protein": None,
+            "carbs": None,
+            "fat": None,
             "health_benefits": [],
             "concerns": [],
         }
@@ -137,14 +133,18 @@ class FoodScannerService:
                 if ":" in line:
                     key, value = [x.strip() for x in line.split(":", 1)]
                     key = key.lower()
+                    field = None
                     if "calories" in key:
-                        result["calories"] = self._extract_number(value)
+                        field = "calories"
                     elif "protein" in key:
-                        result["protein"] = self._extract_number(value)
+                        field = "protein"
                     elif "carbs" in key or "carbohydrates" in key:
-                        result["carbs"] = self._extract_number(value)
+                        field = "carbs"
                     elif "fat" in key:
-                        result["fat"] = self._extract_number(value)
+                        field = "fat"
+                    # Keep the first value, so a later "Saturated fat" line doesn't replace total fat.
+                    if field and result[field] is None:
+                        result[field] = self._extract_number(value)
 
         if "benefits" in sections:
             for line in sections["benefits"]:
@@ -160,17 +160,23 @@ class FoodScannerService:
                     if concern:
                         result["concerns"].append(concern)
 
-        if (
-            result["calories"] == 0
-            or result["protein"] == 0
-            or result["carbs"] == 0
-            or result["fat"] == 0
-        ):
-            raise ValueError("Failed to extract complete nutritional information from the analysis")
+        # Every value must be present, but 0 g is a real answer (fruit has no fat,
+        # black coffee has no protein). Only zero calories means a misread.
+        missing = [k for k in ("calories", "protein", "carbs", "fat") if result[k] is None]
+        if missing:
+            raise ValueError(f"Missing nutrition values: {', '.join(missing)}")
+        if result["calories"] <= 0:
+            raise ValueError("Calories must be above zero")
 
         return result
 
     @staticmethod
-    def _extract_number(text: str) -> float:
-        matches = re.findall(r"(\d+(?:\.\d+)?)", text)
-        return float(matches[0]) if matches else 0.0
+    def _extract_number(text: str) -> Optional[float]:
+        """First number in the text. "1,200" is 1200; a range like "300-400" is its midpoint."""
+        cleaned = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text)
+        range_match = re.search(r"(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)", cleaned)
+        if range_match:
+            low, high = float(range_match.group(1)), float(range_match.group(2))
+            return round((low + high) / 2, 1)
+        match = re.search(r"\d+(?:\.\d+)?", cleaned)
+        return float(match.group(0)) if match else None

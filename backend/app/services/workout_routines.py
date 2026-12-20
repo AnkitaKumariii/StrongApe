@@ -1,3 +1,4 @@
+import re
 from fastapi import HTTPException
 import asyncio
 import logging
@@ -57,13 +58,15 @@ class WorkoutRoutinesService:
         try:
             goal = fitness_profile.get("primaryGoal", "health")
             splits = GOAL_SPLITS.get(goal, GOAL_SPLITS["health"])
-            daily_workouts: list[DailyWorkout] = []
-
-            for day_num, focus in enumerate(splits, start=1):
-                daily_workout = await self._generate_daily_workout(
-                    fitness_profile, focus, day_num
+            # The three days are independent, so ask for them at the same time.
+            daily_workouts: list[DailyWorkout] = list(
+                await asyncio.gather(
+                    *(
+                        self._generate_daily_workout(fitness_profile, focus, day_num)
+                        for day_num, focus in enumerate(splits, start=1)
+                    )
                 )
-                daily_workouts.append(daily_workout)
+            )
 
             return WorkoutRoutinesResponse(success=True, workout_plan=daily_workouts)
         except HTTPException:
@@ -195,13 +198,16 @@ Cool-down:
                     }
                     for part in parts[1:]:
                         part_lower = part.lower().strip()
+                        value = part.split(":", 1)[1].strip() if ":" in part else ""
                         if "sets:" in part_lower:
-                            sets_str = "".join(filter(str.isdigit, part))
-                            exercise_data["sets"] = sets_str if sets_str else "3"
+                            # "3-4" means 3 to 4 sets: use the first number, not "34".
+                            first = re.search(r"\d+", value)
+                            exercise_data["sets"] = first.group(0) if first else "3"
                         elif "reps:" in part_lower:
-                            exercise_data["reps"] = part.split(":")[-1].strip()
+                            exercise_data["reps"] = value or exercise_data["reps"]
                         elif "rest:" in part_lower:
-                            exercise_data["rest"] = part.split(":")[-1].strip()
+                            # Split on the first colon only, so "1:30" stays "1:30".
+                            exercise_data["rest"] = value or exercise_data["rest"]
 
                     segments[current_section].append(
                         Exercise(

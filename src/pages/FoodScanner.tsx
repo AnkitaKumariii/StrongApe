@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from "react"
+import { useRef, useState, useCallback, useEffect } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -28,11 +28,14 @@ interface FoodScanResponse {
   error?: string
 }
 
-const VALID_TYPES = ["image/jpeg", "image/png", "image/gif"]
-const MAX_SIZE = 10 * 1024 * 1024
+// Same limits as the server (backend/app/core/uploads.py, routes/food_scanner.py).
+const VALID_TYPES = ["image/jpeg", "image/png", "image/gif", "image/webp"]
+const ACCEPT = VALID_TYPES.join(",")
+const MAX_SIZE = 5 * 1024 * 1024
 
 export function FoodScanner() {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -41,11 +44,11 @@ export function FoodScanner() {
 
   const analyzeFile = useCallback(async (file: File) => {
     if (!VALID_TYPES.includes(file.type)) {
-      setError("Only JPG, PNG, and GIF images are supported.")
+      setError("Only JPG, PNG, GIF and WebP images are supported.")
       return
     }
     if (file.size > MAX_SIZE) {
-      setError("Image must be 10MB or smaller.")
+      setError("Image must be 5 MB or smaller.")
       return
     }
 
@@ -83,6 +86,12 @@ export function FoodScanner() {
     },
     [analyzeFile]
   )
+
+  // Free the preview's memory when it is replaced or the page closes.
+  useEffect(() => {
+    if (!previewUrl) return
+    return () => URL.revokeObjectURL(previewUrl)
+  }, [previewUrl])
 
   const reset = () => {
     setPreviewUrl(null)
@@ -157,12 +166,23 @@ export function FoodScanner() {
 
             {!previewUrl && (
               <div className="w-full mx-auto min-h-96 border-2 border-dashed bg-slate-50 border-slate-200 hover:bg-slate-100 transition-colors rounded-xl overflow-hidden relative">
-                <FileUpload onChange={(files) => {
+                <FileUpload accept={ACCEPT} onChange={(files) => {
                   if (files && files.length > 0) {
                     analyzeFile(files[0])
                   }
                 }} />
               </div>
+            )}
+
+            {!previewUrl && (
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-4 w-full rounded-full font-bold gap-2"
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <Camera className="w-4 h-4" aria-hidden="true" /> Take a photo
+              </Button>
             )}
 
             {loading && (
@@ -182,11 +202,25 @@ export function FoodScanner() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/gif"
+              accept={ACCEPT}
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (file) analyzeFile(file)
+              }}
+            />
+            {/* Opens the camera directly on phones. */}
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              aria-label="Take a photo of your food"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) analyzeFile(file)
+                e.target.value = ""
               }}
             />
           </CardContent>
