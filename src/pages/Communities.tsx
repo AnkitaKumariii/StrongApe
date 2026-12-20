@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Users, Search, Plus, ChevronRight, ChevronLeft, TrendingUp, Star, Flame, Dumbbell, Wind, Zap, Activity, Shield, Pencil, Trash2 } from "lucide-react"
 import { api } from "@/lib/api"
+import { useAuth } from "@/context/AuthContext"
 import { motion, AnimatePresence } from "framer-motion"
 
 interface Community {
@@ -173,6 +174,7 @@ const FILTER_TABS = [
 type TabValue = typeof FILTER_TABS[number]["value"];
 
 export function Communities() {
+  const { token } = useAuth();
   const [communities, setCommunities] = useState<Community[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabValue>("all");
@@ -237,7 +239,7 @@ export function Communities() {
       } else if (currentTab === "all") {
         data = await api.get<Community[]>("/api/communities");
       } else {
-        data = await api.get<Community[]>(`/api/communities?category=${currentTab}`);
+        data = await api.get<Community[]>(`/api/communities?category=${encodeURIComponent(currentTab)}`);
       }
       setCommunities(data);
     } catch (err) {
@@ -247,9 +249,14 @@ export function Communities() {
     }
   };
 
+  // Needs a signed-in user; re-run after login and on tab change.
   useEffect(() => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     fetchCommunities(activeTab);
-  }, [activeTab]);
+  }, [activeTab, token]);
 
   const handleJoin = async (id: number) => {
     try {
@@ -339,7 +346,9 @@ export function Communities() {
       setDescription("");
       setCategory("Powerlifting");
       setIsOpen(false);
-      setActiveTab("all"); // triggers useEffect → re-fetch
+      // Show the new group even if "All Groups" is already selected.
+      if (activeTab === "all") fetchCommunities("all");
+      else setActiveTab("all");
     } catch (err: any) {
       setCreateError(err.message || "Failed to create community. Check if the name is already taken!");
     } finally {

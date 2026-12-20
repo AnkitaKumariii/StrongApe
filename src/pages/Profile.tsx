@@ -58,12 +58,12 @@ export function Profile() {
   const fetchUserWorkouts = async () => {
     try {
       setLoadingWorkouts(true);
-      const data = await api.get<Post[]>("/api/posts?limit=100");
-      // Filter posts belonging to current user that are workout checkins
-      const userWorkouts = data.filter(
-        (p) => p.author.id === user?.id && p.post_type === "check_in"
+      // Ask the server for this user's check-ins only, so older workouts aren't
+      // lost behind everyone else's newer posts.
+      const data = await api.get<Post[]>(
+        `/api/posts?user_id=${user?.id}&post_type=check_in&limit=100`
       );
-      setWorkouts(userWorkouts);
+      setWorkouts(data);
     } catch (err) {
       console.error("Failed to fetch workouts:", err);
     } finally {
@@ -74,6 +74,10 @@ export function Profile() {
   useEffect(() => {
     if (user?.id) {
       fetchUserWorkouts();
+    } else {
+      // Guests (id 0) have no workouts to load.
+      setWorkouts([]);
+      setLoadingWorkouts(false);
     }
   }, [user?.id]);
 
@@ -98,12 +102,16 @@ export function Profile() {
       if ((latVal !== null && isNaN(latVal)) || (lonVal !== null && isNaN(lonVal))) {
         throw new Error("Coordinates must be valid numbers.");
       }
+      if ((latVal === null) !== (lonVal === null)) {
+        throw new Error("Enter both latitude and longitude, or clear both.");
+      }
 
       await updateProfile({
         full_name: fullName,
-        gym_name: gymName || null || undefined,
-        location_lat: latVal !== null ? latVal : undefined,
-        location_lon: lonVal !== null ? lonVal : undefined,
+        // An empty field clears the value (null), rather than being ignored.
+        gym_name: gymName.trim() || null,
+        location_lat: latVal,
+        location_lon: lonVal,
       });
 
       setIsEditOpen(false);

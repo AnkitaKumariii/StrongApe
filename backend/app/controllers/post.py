@@ -2,7 +2,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.post import PostService
 from app.schemas.post import PostCreate, PostOut, LikeToggle
 from app.models.user import User
-from typing import List
+from typing import Optional, List
 
 class PostController:
     @staticmethod
@@ -24,8 +24,18 @@ class PostController:
         )
 
     @staticmethod
-    async def get_feed(db: AsyncSession, user: User, limit: int = 20, skip: int = 0) -> List[PostOut]:
-        posts_data = await PostService.list_posts(db=db, current_user_id=user.id, limit=limit, skip=skip)
+    async def get_feed(
+        db: AsyncSession,
+        user: User,
+        limit: int = 20,
+        skip: int = 0,
+        author_id: Optional[int] = None,
+        post_type: Optional[str] = None,
+    ) -> List[PostOut]:
+        posts_data = await PostService.list_posts(
+            db=db, current_user_id=user.id, limit=limit, skip=skip,
+            author_id=author_id, post_type=post_type,
+        )
         return [PostOut(**p) for p in posts_data]
 
     @staticmethod

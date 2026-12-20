@@ -1,4 +1,4 @@
-from typing import List, Tuple
+from typing import Optional, List, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -31,14 +31,22 @@ class PostService:
         return result.scalars().first()
 
     @staticmethod
-    async def list_posts(db: AsyncSession, current_user_id: int, limit: int = 20, skip: int = 0) -> List[dict]:
-        # Query posts sorted by date
+    async def list_posts(
+        db: AsyncSession,
+        current_user_id: int,
+        limit: int = 20,
+        skip: int = 0,
+        author_id: Optional[int] = None,
+        post_type: Optional[str] = None,
+    ) -> List[dict]:
+        # Query posts sorted by date, optionally for one author and/or type
+        query = select(Post).options(selectinload(Post.author), selectinload(Post.likes))
+        if author_id is not None:
+            query = query.where(Post.user_id == author_id)
+        if post_type is not None:
+            query = query.where(Post.post_type == post_type)
         result = await db.execute(
-            select(Post)
-            .options(selectinload(Post.author), selectinload(Post.likes))
-            .order_by(Post.created_at.desc())
-            .offset(skip)
-            .limit(limit)
+            query.order_by(Post.created_at.desc(), Post.id.desc()).offset(skip).limit(limit)
         )
         posts = result.scalars().all()
         

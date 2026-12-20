@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Trophy, Flame, MapPin } from "lucide-react"
 import { api } from "@/lib/api"
+import { useAuth } from "@/context/AuthContext"
 
 interface LeaderboardUser {
   id: number;
@@ -17,6 +18,7 @@ interface LeaderboardUser {
 }
 
 export function Leaderboard() {
+  const { token } = useAuth();
   const [users, setUsers] = useState<LeaderboardUser[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -32,9 +34,14 @@ export function Leaderboard() {
     }
   };
 
+  // Needs a signed-in user; re-run after login.
   useEffect(() => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     fetchLeaderboard();
-  }, []);
+  }, [token]);
 
   const getRankIcon = (rank: number) => {
     if (rank === 1) return <span className="text-2xl">🥇</span>;
