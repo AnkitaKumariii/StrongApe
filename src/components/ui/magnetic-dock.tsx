@@ -89,7 +89,10 @@ function DockItem({
     return (
         <motion.button
             ref={ref}
+            type="button"
             onClick={item.onClick}
+            aria-label={item.label}
+            aria-current={item.isActive ? "page" : undefined}
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
             className={cn(

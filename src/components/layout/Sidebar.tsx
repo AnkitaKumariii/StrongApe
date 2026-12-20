@@ -1,32 +1,20 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Home, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Sun, Moon } from "lucide-react"
+import { Home, Users, MapPin, MessageSquare, Award, Target, ScanLine, Dumbbell, LogOut, LogIn, Sun, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/context/AuthContext"
 import { MagneticDock, type DockItemData } from "@/components/ui/magnetic-dock"
 import { motion } from "framer-motion"
 import { NotificationsBell } from "./NotificationsBell"
+import { useTheme } from "@/lib/useTheme"
 
 export function Sidebar() {
   const location = useLocation()
   const navigate = useNavigate()
   const { user, logout, setIsLoginOpen } = useAuth()
   const [isExpanded, setIsExpanded] = useState(false)
-  const [theme, setTheme] = useState<"light" | "dark">(
-    () => (localStorage.getItem("theme") as "light" | "dark") || "light"
-  )
-
-  useEffect(() => {
-    if (theme === "dark") {
-      document.documentElement.classList.add("dark")
-    } else {
-      document.documentElement.classList.remove("dark")
-    }
-    localStorage.setItem("theme", theme)
-  }, [theme])
-
-  const toggleTheme = () => setTheme(prev => prev === "light" ? "dark" : "light")
+  const { theme, toggleTheme } = useTheme()
 
   const dockItems: DockItemData[] = [
     { 
@@ -71,12 +59,27 @@ export function Sidebar() {
       onClick: () => navigate("/challenges"),
       isActive: location.pathname === "/challenges"
     },
+    {
+      id: "food-scanner",
+      label: "Food Scanner",
+      icon: <ScanLine className="w-full h-full" />,
+      onClick: () => navigate("/food-scanner"),
+      isActive: location.pathname === "/food-scanner"
+    },
+    {
+      id: "workouts",
+      label: "Workout Plans",
+      icon: <Dumbbell className="w-full h-full" />,
+      onClick: () => navigate("/workout-routines"),
+      isActive: location.pathname === "/workout-routines"
+    },
   ]
 
   return (
     <motion.aside 
       className={cn(
-        "fixed left-0 top-0 bottom-0 bg-white dark:bg-slate-900 flex flex-col z-[100] text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-slate-800 transition-shadow",
+        // Phones use the bottom navigation (MobileNav) instead.
+        "fixed left-0 top-0 bottom-0 bg-white dark:bg-slate-900 hidden md:flex flex-col z-[100] text-slate-900 dark:text-slate-100 border-r border-slate-200 dark:border-slate-800 transition-shadow",
         isExpanded ? "shadow-2xl" : "shadow-sm"
       )}
       initial={{ width: 88 }}
@@ -114,6 +117,7 @@ export function Sidebar() {
           />
           <button
             onClick={toggleTheme}
+            aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
             className={cn("flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl transition-colors shrink-0", isExpanded ? "w-1/2 h-10" : "w-10 h-10")}
             title="Toggle theme"
           >

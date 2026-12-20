@@ -1,4 +1,4 @@
-import { MapPin } from "lucide-react"
+import { MapPin, MessageSquare } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -10,11 +10,13 @@ interface UserCardProps {
   distance: string
   tags: string[]
   active?: boolean
+  /** Start a chat with this person. */
+  onMessage?: () => void
 }
 
-export function UserCard({ name, initials, level, distance, tags, active }: UserCardProps) {
+export function UserCard({ name, initials, level, distance, tags, active, onMessage }: UserCardProps) {
   return (
-    <Card className="overflow-hidden hover:shadow-md transition-all duration-200 cursor-pointer border-slate-200">
+    <Card className="overflow-hidden hover:shadow-md transition-all duration-200 border-slate-200">
       <CardContent className="p-4 flex flex-col gap-4">
         <div className="flex items-center gap-3">
           <div className="relative">
@@ -45,6 +47,15 @@ export function UserCard({ name, initials, level, distance, tags, active }: User
             </Badge>
           ))}
         </div>
+        {onMessage && (
+          <button
+            type="button"
+            onClick={onMessage}
+            className="w-full h-9 rounded-full bg-primary text-white text-sm font-bold flex items-center justify-center gap-2 hover:bg-primary/90"
+          >
+            <MessageSquare className="w-4 h-4" aria-hidden="true" /> Message {name.split(" ")[0]}
+          </button>
+        )}
       </CardContent>
     </Card>
   )

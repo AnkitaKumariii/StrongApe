@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Settings, Edit2, MapPin, Calendar, Award, Activity, Target, Scale, Ruler, Utensils, Coffee, Candy, ShieldAlert } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
+import { useTheme } from "@/lib/useTheme"
 
 interface PostAuthor {
   id: number;
@@ -54,6 +55,19 @@ export function Profile() {
   const [lon, setLon] = useState("");
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState("");
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settingsError, setSettingsError] = useState("");
+  const { theme, toggleTheme } = useTheme();
+  const notificationsOn = user?.settings?.notifications !== false;
+
+  const toggleNotifications = async () => {
+    setSettingsError("");
+    try {
+      await updateProfile({ settings: { notifications: !notificationsOn } });
+    } catch (err) {
+      setSettingsError(err instanceof Error && err.message ? err.message : "Couldn't save the setting.");
+    }
+  };
 
   const fetchUserWorkouts = async () => {
     try {
@@ -132,7 +146,13 @@ export function Profile() {
         {/* Profile Header */}
         <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden mb-8 shadow-sm">
           <div className="h-banner bg-gradient-to-r from-primary to-blue-400 relative">
-            <Button variant="ghost" size="icon" className="absolute top-4 right-4 text-white hover:bg-white/20 rounded-full">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-4 right-4 text-white hover:bg-white/20 rounded-full"
+              aria-label="Settings"
+              onClick={() => setIsSettingsOpen(true)}
+            >
               <Settings className="w-5 h-5" />
             </Button>
           </div>
@@ -521,6 +541,42 @@ export function Profile() {
               {editLoading ? "Saving..." : "Save Changes"}
             </Button>
           </form>
+        </DialogContent>
+      </Dialog>
+      {/* Settings */}
+      <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+        <DialogContent className="sm:rounded-3xl max-w-sm p-6">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-black">Settings</DialogTitle>
+            <DialogDescription>Saved to your account.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 mt-2">
+            <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 cursor-pointer">
+              <span>
+                <span className="block font-bold text-slate-900 text-sm">Notifications</span>
+                <span className="block text-xs text-slate-500">Show a badge for new likes and comments</span>
+              </span>
+              <input type="checkbox" role="switch" checked={notificationsOn} onChange={toggleNotifications} className="w-5 h-5 accent-primary" />
+            </label>
+            <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 cursor-pointer">
+              <span>
+                <span className="block font-bold text-slate-900 text-sm">Dark mode</span>
+                <span className="block text-xs text-slate-500">Saved on this device</span>
+              </span>
+              <input type="checkbox" role="switch" checked={theme === "dark"} onChange={toggleTheme} className="w-5 h-5 accent-primary" />
+            </label>
+            {settingsError && <p role="alert" className="text-sm font-bold text-red-600">{settingsError}</p>}
+            <Button
+              variant="outline"
+              className="w-full rounded-full font-bold mt-2"
+              onClick={() => {
+                setIsSettingsOpen(false);
+                openEditDialog();
+              }}
+            >
+              Edit profile details
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </Layout>

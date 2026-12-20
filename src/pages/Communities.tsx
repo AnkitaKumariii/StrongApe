@@ -74,11 +74,12 @@ function CommunityCard({ community, onJoin, onEdit, onDelete }: {
         </div>
         {/* Edit + Delete buttons — only shown for admins on hover */}
         {community.is_admin && (
-          <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-all">
+          <div className="absolute top-2 right-2 flex gap-1 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-all">
             <button
               onClick={(e) => { e.stopPropagation(); onEdit(community); }}
               className="w-7 h-7 bg-white/20 hover:bg-white/40 backdrop-blur-sm rounded-lg flex items-center justify-center text-white transition-all cursor-pointer"
               title="Edit community"
+              aria-label="Edit community"
             >
               <Pencil className="w-3.5 h-3.5" />
             </button>
@@ -86,6 +87,7 @@ function CommunityCard({ community, onJoin, onEdit, onDelete }: {
               onClick={(e) => { e.stopPropagation(); onDelete(community); }}
               className="w-7 h-7 bg-red-500/70 hover:bg-red-500 backdrop-blur-sm rounded-lg flex items-center justify-center text-white transition-all cursor-pointer"
               title="Delete community"
+              aria-label="Delete community"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -268,6 +270,8 @@ export function Communities() {
       );
     } catch (err) {
       console.error("Failed to join community:", err);
+      setPageError(err instanceof Error && err.message ? err.message : "Couldn't join the community.");
+      setTimeout(() => setPageError(""), 5000);
     }
   };
 
@@ -317,15 +321,20 @@ export function Communities() {
     }
   };
 
+  const [deleteError, setDeleteError] = useState("");
+  const [pageError, setPageError] = useState("");
+
   const handleDeleteCommunity = async () => {
     if (!deleteTarget) return;
+    setDeleteError("");
     setDeleteLoading(true);
     try {
       await api.delete(`/api/communities/${deleteTarget.id}`);
       setCommunities(prev => prev.filter(c => c.id !== deleteTarget.id));
       setDeleteTarget(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to delete community:", err);
+      setDeleteError(err instanceof Error && err.message ? err.message : "Couldn't delete the community.");
     } finally {
       setDeleteLoading(false);
     }
@@ -366,6 +375,11 @@ export function Communities() {
 
   return (
     <Layout>
+      {pageError && (
+        <div role="alert" className="mb-4 p-3 rounded-xl bg-red-50 border border-red-100 text-sm font-bold text-red-600">
+          {pageError}
+        </div>
+      )}
       {/* Page Header - Reddit-inspired */}
       <div className="mb-8">
         {/* Hero banner */}
@@ -726,6 +740,9 @@ export function Communities() {
               <span className="font-black text-slate-900">sa/{deleteTarget?.name}</span>?{" "}
               All members will be removed and the community will be gone forever.
             </p>
+            {deleteError && (
+              <p role="alert" className="text-sm font-bold text-red-600">{deleteError}</p>
+            )}
             <div className="flex gap-3">
               <button
                 type="button"

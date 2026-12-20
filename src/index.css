@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
+/* Dark mode follows the toggle (the .dark class on <html>), not the OS setting.
+   Without this, Tailwind v4 applies dark: styles from the OS preference only,
+   which made the toggle do nothing and gave OS-dark users a half-dark page. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   :root {
     --background: 0 0% 100%;
@@ -45,3 +50,47 @@
     font-family: 'Inter', sans-serif;
   }
 }
+
+/* ── Dark theme ─────────────────────────────────────────────────────────────
+   Most pages are styled with light slate utilities and no dark: variants, so in
+   dark mode remap the common ones here instead of touching every component. */
+.dark {
+  color-scheme: dark;
+  --background: 222 47% 7%;
+  --foreground: 210 40% 96%;
+  --card: 222 47% 11%;
+  --card-foreground: 210 40% 96%;
+  --popover: 222 47% 11%;
+  --popover-foreground: 210 40% 96%;
+  --muted: 217 33% 17%;
+  --muted-foreground: 215 20% 65%;
+  --secondary: 217 33% 17%;
+  --secondary-foreground: 210 40% 96%;
+  --accent: 217 33% 17%;
+  --accent-foreground: 210 40% 96%;
+  --border: 217 33% 20%;
+  --input: 217 33% 24%;
+}
+.dark .bg-white,
+.dark .bg-white\/95,
+.dark .bg-white\/90,
+.dark .bg-white\/80 { background-color: rgb(15 23 42); }
+.dark .bg-slate-50,
+.dark .bg-slate-50\/50 { background-color: rgb(2 6 23); }
+.dark .bg-slate-100 { background-color: rgb(30 41 59); }
+.dark .bg-slate-200 { background-color: rgb(51 65 85); }
+.dark .text-slate-900,
+.dark .text-slate-800 { color: rgb(241 245 249); }
+.dark .text-slate-700,
+.dark .text-slate-600 { color: rgb(203 213 225); }
+.dark .text-slate-500 { color: rgb(148 163 184); }
+.dark .border-slate-200,
+.dark .border-slate-100,
+.dark .border-slate-200\/50 { border-color: rgb(30 41 59); }
+.dark .border-slate-300 { border-color: rgb(51 65 85); }
+.dark .hover\:bg-slate-50:hover,
+.dark .hover\:bg-slate-100:hover { background-color: rgb(30 41 59); }
+.dark .hover\:text-slate-900:hover { color: rgb(255 255 255); }
+.dark input,
+.dark textarea,
+.dark select { color: rgb(241 245 249); }

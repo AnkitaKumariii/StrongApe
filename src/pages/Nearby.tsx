@@ -3,6 +3,7 @@ import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { UserCard } from "@/components/domain/UserCard"
 import { Map, List, SlidersHorizontal, MapPin } from "lucide-react"
+import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
 import { Link } from "react-router-dom"
@@ -23,6 +24,14 @@ export function Nearby() {
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [maxDistance, setMaxDistance] = useState(50);
+  // What the slider shows while dragging; only committed (and fetched) on release,
+  // so one drag is one request instead of ~20 against the hourly limit.
+  const [draftDistance, setDraftDistance] = useState(50);
+  const navigate = useNavigate();
+  const hasLocation = user?.location_lat != null && user?.location_lon != null;
+  const commitDistance = () => {
+    if (draftDistance !== maxDistance) setMaxDistance(draftDistance);
+  };
   const [showFilters, setShowFilters] = useState(false);
 
   const fetchNearby = async () => {
@@ -39,14 +48,12 @@ export function Nearby() {
 
   // Needs a signed-in user; re-run after login.
   useEffect(() => {
-    if (!token) {
+    if (!token || !hasLocation) {
       setLoading(false);
       return;
     }
     fetchNearby();
-  }, [maxDistance, token]);
-
-  const hasLocation = user?.location_lat !== null && user?.location_lon !== null;
+  }, [maxDistance, token, hasLocation]);
 
   return (
     <Layout>
@@ -56,14 +63,14 @@ export function Nearby() {
           <p className="text-slate-500 font-medium">Find gym partners in your area.</p>
         </div>
         <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-full">
-          <Button variant="ghost" className="rounded-full bg-white shadow-sm h-8 px-4 text-xs">
-            <List className="w-4 h-4 mr-2" />
+          <span className="rounded-full bg-white shadow-sm h-8 px-4 text-xs font-medium inline-flex items-center" aria-current="true">
+            <List className="w-4 h-4 mr-2" aria-hidden="true" />
             List
-          </Button>
-          <Button variant="ghost" className="rounded-full h-8 px-4 text-xs text-slate-500 hover:text-slate-900 cursor-not-allowed" disabled>
-            <Map className="w-4 h-4 mr-2" />
-            Map (Beta)
-          </Button>
+          </span>
+          <span className="rounded-full h-8 px-4 text-xs text-slate-400 inline-flex items-center" title="Map view is coming soon">
+            <Map className="w-4 h-4 mr-2" aria-hidden="true" />
+            Map (soon)
+          </span>
         </div>
       </div>
 
@@ -86,18 +93,22 @@ export function Nearby() {
         {showFilters && (
           <Card className="border-slate-200 p-4 bg-white rounded-2xl">
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">Search Radius (km)</label>
+              <label htmlFor="nearby-radius" className="text-xs font-bold uppercase tracking-wider text-slate-500">Search Radius (km)</label>
               <div className="flex items-center gap-4">
                 <input 
+                  id="nearby-radius"
                   type="range" 
                   min="5" 
                   max="100" 
                   step="5"
-                  value={maxDistance} 
-                  onChange={(e) => setMaxDistance(parseInt(e.target.value))}
+                  value={draftDistance} 
+                  onChange={(e) => setDraftDistance(parseInt(e.target.value))}
+                  onPointerUp={commitDistance}
+                  onKeyUp={commitDistance}
+                  onBlur={commitDistance}
                   className="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-primary"
                 />
-                <span className="text-sm font-black text-slate-900 w-12 text-right">{maxDistance} km</span>
+                <span className="text-sm font-black text-slate-900 w-12 text-right">{draftDistance} km</span>
               </div>
             </div>
           </Card>
@@ -140,6 +151,7 @@ export function Nearby() {
               distance={`${u.distance_km} km`} 
               tags={[u.gym_name || "Gym Athlete"]} 
               active={u.current_streak > 0} 
+              onMessage={() => navigate(`/messages?with=${u.id}`)}
             />
           ))}
         </div>

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from "react"
 import { Layout } from "@/components/layout/Layout"
+import { useSearchParams } from "react-router-dom"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -162,6 +164,9 @@ export function Messages() {
     await sendMessage(text, user.id);
   };
 
+  // What the confirmation dialog is about to delete.
+  const [pendingDelete, setPendingDelete] = useState<{ kind: "thread" | "message"; id: number } | null>(null);
+
   // ── Delete message (REST) ────────────────────────────────────────────────
   const handleDeleteMessage = async (messageId: number) => {
     if (activeThreadId === null) return;
@@ -174,8 +179,7 @@ export function Messages() {
   };
 
   // ── Delete thread (REST) ─────────────────────────────────────────────────
-  const handleDeleteThread = async (e: React.MouseEvent, threadId: number) => {
-    e.stopPropagation();
+  const handleDeleteThread = async (threadId: number) => {
     try {
       await api.delete(`/api/chats/threads/${threadId}`);
       setThreads((prev) => prev.filter((t) => t.id !== threadId));
@@ -195,6 +199,17 @@ export function Messages() {
       console.error("Failed to create thread:", err);
     }
   };
+
+  // Opened from "Message" on someone's card: /messages?with=<user id>.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const withUserId = Number(searchParams.get("with"));
+  useEffect(() => {
+    if (!token || !Number.isInteger(withUserId) || withUserId <= 0) return;
+    setSearchParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the thread after the request resolves
+    handleStartConversation(withUserId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, withUserId]);
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   const getRecipient = (thread: ChatThread) =>
@@ -283,14 +298,14 @@ export function Messages() {
         </div>
         <Button
           onClick={() => { loadNearbyUsers(); setIsNewChatOpen(true); }}
-          className="rounded-full font-bold shadow-lg shadow-primary/20 gap-2 cursor-pointer"
+          className="rounded-full font-bold shadow-lg shadow-primary/20 gap-2 text-white cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           New Chat
         </Button>
       </div>
 
-      <div className="relative grid grid-cols-1 md:grid-cols-12 h-[calc(100vh-12rem)] rounded-3xl overflow-hidden shadow-sm border border-slate-200 bg-white">
+      <div className="relative grid grid-cols-1 md:grid-cols-12 h-[calc(100dvh-12rem)] rounded-3xl overflow-hidden shadow-sm border border-slate-200 bg-white">
 
         {/* ── Thread Sidebar ─────────────────────────────────────────────── */}
         <div className={`md:col-span-4 border-r border-slate-200 flex flex-col h-full bg-slate-50/50 z-10 ${activeThreadId !== null ? 'hidden md:flex' : 'flex'}`}>
@@ -444,13 +459,17 @@ export function Messages() {
                           </div>
                         </div>
 
-                        <button
-                          onClick={(e) => handleDeleteThread(e, t.id)}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-150 p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-full scale-90 group-hover:scale-100"
-                          title="Delete Conversation"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                      </button>
+                      {/* A sibling of the thread button (buttons can't be nested). Always
+                          visible on touch screens, on hover/focus with a mouse. */}
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete({ kind: "thread", id: t.id })}
+                        className="absolute right-2 bottom-2 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150 p-1.5 text-rose-400 hover:text-rose-600 hover:bg-rose-50 rounded-full"
+                        title="Delete conversation"
+                        aria-label={`Delete conversation with ${recipient.full_name || recipient.username}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </motion.div>
                   );
@@ -542,8 +561,10 @@ export function Messages() {
                           {/* Delete button — only for confirmed outgoing messages */}
                           {isOutgoing && !m.pending && !m.failed && (
                             <button
-                              onClick={() => handleDeleteMessage(m.id)}
-                              className="opacity-0 group-hover:opacity-100 transition-opacity mr-2 p-1 text-slate-400 hover:text-rose-500 rounded-full self-center"
+                              type="button"
+                              onClick={() => setPendingDelete({ kind: "message", id: m.id })}
+                              aria-label="Delete message"
+                              className="md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity mr-2 p-1 text-slate-400 hover:text-rose-500 rounded-full self-center"
                               title="Delete Message"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -673,6 +694,23 @@ export function Messages() {
           </div>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+        title={pendingDelete?.kind === "thread" ? "Delete this conversation?" : "Delete this message?"}
+        description={
+          pendingDelete?.kind === "thread"
+            ? "All of its messages will be deleted."
+            : "It will be removed for both of you."
+        }
+        onConfirm={async () => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === "thread") await handleDeleteThread(pendingDelete.id);
+          else await handleDeleteMessage(pendingDelete.id);
+        }}
+      />
     </Layout>
   );
 }
