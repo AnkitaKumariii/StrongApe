@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import timedelta
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import case, update
 from sqlalchemy.future import select
@@ -8,12 +8,13 @@ from app.models.post import Post
 from app.schemas.checkin import CheckInCreate
 from app.core.errors import BadRequestException
 from app.services.xp import award_xp
+from app.core.dates import resolve_checkin_date
 
 class CheckInService:
     @staticmethod
     async def log_checkin(db: AsyncSession, user: User, checkin_in: CheckInCreate) -> CheckIn:
-        today = date.today()
-        
+        # The user's own calendar day (sent by the browser), not the server's.
+        today = resolve_checkin_date(checkin_in.local_date)
         yesterday = today - timedelta(days=1)
 
         # Claim today's check-in with one conditional UPDATE. Only one request per day can
@@ -22,7 +23,9 @@ class CheckInService:
             update(User)
             .where(
                 (User.id == user.id)
-                & ((User.last_checkin.is_(None)) | (User.last_checkin != today))
+                # "<" rather than "!=": a date earlier than the last check-in (e.g. after
+                # travelling west) must not count as a new day.
+                & ((User.last_checkin.is_(None)) | (User.last_checkin < today))
             )
             .values(
                 current_streak=case(
@@ -83,5 +86,11 @@ class CheckInService:
         db_post.post_metadata = {**metadata, "checkin_id": db_checkin.id}
         db.add(db_post)
         await db.commit()
-        
+
+        # Joined challenges advance from check-ins, so update them now.
+        from app.services.challenge import ChallengeService
+        completed = await ChallengeService.refresh_active_challenges(db, user.id)
+        await db.refresh(db_checkin)
+        await db.refresh(user)
+        db_checkin.completed_challenges = completed  # plain attribute, read by CheckInOut
         return db_checkin

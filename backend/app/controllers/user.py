@@ -151,7 +151,7 @@ class UserController:
                 "full_name": u.full_name,
                 "avatar_url": u.avatar_url,
                 "level": u.level,
-                "current_streak": u.current_streak,
+                "current_streak": u.active_streak,
                 "gym_name": u.gym_name,
                 "distance_km": item["distance_km"]
             })

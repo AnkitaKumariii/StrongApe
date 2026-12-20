@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
@@ -15,8 +15,33 @@ from app.core.errors import NotFoundException, BadRequestException
 MAX_ACTIVE_CHALLENGES = 5
 MAX_BROWSE_RESULTS = 100
 
+# Starter challenges available to everyone, so the Challenges page is never empty.
+DEFAULT_CHALLENGES = [
+    ("7-Day Kickstart", "Check in a workout on 7 different days to build the habit.", 7, 140),
+    ("14-Day Momentum", "Log a workout on 14 different days. Any intensity counts.", 14, 280),
+    ("30-Day Consistency", "Show up for 30 days of workouts and earn the consistency badge.", 30, 600),
+]
+
 
 class ChallengeService:
+    @staticmethod
+    async def ensure_default_challenges(db: AsyncSession) -> None:
+        """Create the starter challenges that don't exist yet (safe to run on every start)."""
+        titles = [t for t, *_ in DEFAULT_CHALLENGES]
+        existing = set(
+            (await db.execute(select(Challenge.title).where(Challenge.title.in_(titles)))).scalars().all()
+        )
+        for title, description, days, xp in DEFAULT_CHALLENGES:
+            if title not in existing:
+                db.add(Challenge(
+                    title=title, description=description, total_days=days, xp_reward=xp, is_global=True
+                ))
+        try:
+            await db.commit()
+        except IntegrityError:
+            # Another worker created them at the same time.
+            await db.rollback()
+
     @staticmethod
     async def create_challenge(db: AsyncSession, obj_in: ChallengeCreate) -> Challenge:
         existing = await db.execute(select(Challenge).where(Challenge.title == obj_in.title))
@@ -111,7 +136,12 @@ class ChallengeService:
             is_completed=False
         )
         db.add(new_join)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # A second join request for the same challenge raced this one.
+            await db.rollback()
+            raise BadRequestException("You have already joined this challenge")
         
         # Load relationship
         result = await db.execute(
@@ -120,6 +150,95 @@ class ChallengeService:
             .options(selectinload(UserChallenge.challenge))
         )
         return result.scalars().first()
+
+    @staticmethod
+    async def participant_counts(db: AsyncSession, challenge_ids: List[int]) -> Dict[int, int]:
+        if not challenge_ids:
+            return {}
+        rows = await db.execute(
+            select(UserChallenge.challenge_id, func.count())
+            .where(UserChallenge.challenge_id.in_(challenge_ids))
+            .group_by(UserChallenge.challenge_id)
+        )
+        return {cid: int(n) for cid, n in rows.all()}
+
+    @staticmethod
+    async def list_completed_challenges(db: AsyncSession, user_id: int) -> List[UserChallenge]:
+        result = await db.execute(
+            select(UserChallenge)
+            .where((UserChallenge.user_id == user_id) & (UserChallenge.is_completed == True))  # noqa: E712
+            .order_by(UserChallenge.joined_at.desc())
+            .options(selectinload(UserChallenge.challenge))
+        )
+        return list(result.scalars().all())
+
+    @staticmethod
+    async def _sync_progress(db: AsyncSession, user_ch: UserChallenge, user_id: int) -> bool:
+        """Recompute progress from real check-ins logged after joining.
+
+        Returns True if this call completed the challenge (and paid the reward).
+        The caller commits.
+        """
+        challenge = user_ch.challenge
+        joined_at = (
+            select(UserChallenge.joined_at)
+            .where(
+                (UserChallenge.challenge_id == user_ch.challenge_id)
+                & (UserChallenge.user_id == user_id)
+            )
+            .scalar_subquery()
+        )
+        checkin_days = int(
+            await db.scalar(
+                select(func.count(func.distinct(CheckIn.logged_at))).where(
+                    (CheckIn.user_id == user_id) & (CheckIn.created_at >= joined_at)
+                )
+            )
+            or 0
+        )
+        progress = min(checkin_days, challenge.total_days)
+        user_ch.progress_days = progress
+        db.add(user_ch)
+
+        if progress < challenge.total_days:
+            return False
+
+        # Mark complete only if no concurrent request already did, so the reward is paid once.
+        marked = await db.execute(
+            update(UserChallenge)
+            .where(
+                (UserChallenge.challenge_id == user_ch.challenge_id)
+                & (UserChallenge.user_id == user_id)
+                & (UserChallenge.is_completed == False)  # noqa: E712
+            )
+            .values(is_completed=True, progress_days=challenge.total_days)
+        )
+        if marked.rowcount != 1:
+            return False
+
+        await award_xp(db, user_id, challenge.xp_reward)
+        db.add(Post(
+            user_id=user_id,
+            content=f"🏆 Completed the challenge: {challenge.title}! Earned a badge and +{challenge.xp_reward} XP!",
+            post_type="badge_unlocked",
+            post_metadata={
+                "challenge_id": challenge.id,
+                "challenge_title": challenge.title,
+                "xp_reward": challenge.xp_reward,
+                "badge_unlocked": True,
+            },
+        ))
+        return True
+
+    @staticmethod
+    async def refresh_active_challenges(db: AsyncSession, user_id: int) -> List[str]:
+        """Bring every active challenge up to date after a check-in. Returns titles completed."""
+        completed: List[str] = []
+        for user_ch in await ChallengeService.list_active_challenges(db=db, user_id=user_id):
+            if await ChallengeService._sync_progress(db, user_ch, user_id):
+                completed.append(user_ch.challenge.title)
+        await db.commit()
+        return completed
 
     @staticmethod
     async def update_challenge_progress(
@@ -141,45 +260,7 @@ class ChallengeService:
         if user_ch.is_completed:
             raise BadRequestException("This challenge is already completed")
 
-        challenge = user_ch.challenge
-        joined_on = user_ch.joined_at.date() if user_ch.joined_at else None
-        days_query = select(func.count(func.distinct(CheckIn.logged_at))).where(CheckIn.user_id == user.id)
-        if joined_on is not None:
-            days_query = days_query.where(CheckIn.logged_at >= joined_on)
-        checkin_days = int(await db.scalar(days_query) or 0)
-
-        progress = min(checkin_days, challenge.total_days)
-        user_ch.progress_days = progress
-        db.add(user_ch)
-
-        if progress >= challenge.total_days:
-            # Mark complete only if no concurrent request already did, so the reward is paid once.
-            marked = await db.execute(
-                update(UserChallenge)
-                .where(
-                    (UserChallenge.challenge_id == challenge_id)
-                    & (UserChallenge.user_id == user.id)
-                    & (UserChallenge.is_completed == False)  # noqa: E712
-                )
-                .values(is_completed=True, progress_days=challenge.total_days)
-            )
-            if marked.rowcount == 1:
-                await award_xp(db, user.id, challenge.xp_reward)
-
-                post_content = f"🏆 Completed the challenge: {challenge.title}! Earned a badge and +{challenge.xp_reward} XP!"
-                post_metadata = {
-                    "challenge_id": challenge.id,
-                    "challenge_title": challenge.title,
-                    "xp_reward": challenge.xp_reward,
-                    "badge_unlocked": True
-                }
-                db.add(Post(
-                    user_id=user.id,
-                    content=post_content,
-                    post_type="badge_unlocked",
-                    post_metadata=post_metadata
-                ))
-
+        await ChallengeService._sync_progress(db, user_ch, user.id)
         await db.commit()
         await db.refresh(user_ch)
         await db.refresh(user)
