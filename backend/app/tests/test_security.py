@@ -51,10 +51,40 @@ def test_development_replaces_missing_secret_with_random_one():
     assert s.JWT_SECRET_KEY != "super_secret_development_key"
 
 
+_PROD_DB = "postgresql://user:pass@db.example.com:5432/app"
+
+
 def test_debug_and_sql_echo_default_off():
-    s = Settings(ENVIRONMENT="production", JWT_SECRET_KEY="x" * 40, _env_file=None)
+    s = Settings(
+        ENVIRONMENT="production", JWT_SECRET_KEY="x" * 40,
+        CORS_ORIGINS="https://app.example.com", DATABASE_URL=_PROD_DB, _env_file=None,
+    )
     assert s.DEBUG is False
     assert s.DB_ECHO is False
+
+
+def test_production_requires_cors_origins(monkeypatch):
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    with pytest.raises(ValueError, match="CORS_ORIGINS"):
+        Settings(ENVIRONMENT="production", JWT_SECRET_KEY="x" * 40, DATABASE_URL=_PROD_DB, _env_file=None)
+
+
+def test_production_requires_database_url(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        Settings(
+            ENVIRONMENT="production", JWT_SECRET_KEY="x" * 40,
+            CORS_ORIGINS="https://app.example.com", _env_file=None,
+        )
+
+
+async def test_production_starts_without_redis(monkeypatch):
+    from app.services import presence
+    monkeypatch.setattr(presence.settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(presence.settings, "REDIS_URL", None)
+    monkeypatch.setattr(presence, "redis_client", None)
+    await presence.init_redis()  # must not raise
+    assert presence.redis_client is None
 
 
 # ── Registration and login ────────────────────────────────────────────────────

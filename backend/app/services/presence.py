@@ -34,8 +34,13 @@ async def init_redis() -> None:
             
     if not redis_url:
         if settings.is_production:
-            logger.critical("CRITICAL: REDIS_URL must be set when ENVIRONMENT=production.")
-            raise ValueError("Production environment requires REDIS_URL.")
+            # Presence and rate limits fall back to this process's memory, which is
+            # fine for a single instance.
+            logger.warning(
+                "REDIS_URL not set: online status and rate limits are kept in memory. "
+                "Set REDIS_URL if you run more than one backend instance."
+            )
+            return
         redis_url = "redis://localhost:6379/0"
         logger.warning("Development mode: using local Redis at localhost:6379")
     elif is_local and settings.is_production:

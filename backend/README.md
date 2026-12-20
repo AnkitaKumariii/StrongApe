@@ -47,12 +47,16 @@ The application will be running locally at `http://127.0.0.1:8000`.
 ### Production configuration
 The server treats any `ENVIRONMENT` other than `development` as production. In production it:
 - refuses to start unless `JWT_SECRET_KEY` is a random value of at least 32 characters (`openssl rand -hex 32`);
-- refuses `CORS_ORIGINS="*"`: list your frontend origins explicitly;
-- requires `REDIS_URL` (used for chat presence and shared rate limits);
+- refuses to start unless `CORS_ORIGINS` is set to your frontend origins (not `*`);
+- refuses to start unless `DATABASE_URL` is set (PostgreSQL; `postgres://` and `postgresql://` both work);
+- uses `REDIS_URL` if set for chat presence and shared rate limits, otherwise keeps them in memory (fine for one instance);
 - hides `/docs`, `/redoc` and `/openapi.json`.
 
 Google sign-in only works when `GOOGLE_CLIENT_ID` is set. Keep `DEBUG` and `DB_ECHO` off in production.
-Run uvicorn with a small WebSocket frame limit, for example `uvicorn app.main:app --ws-max-size 65536`.
+Production start command (as in `render.yaml`). The proxy flags let rate limits see each visitor's real IP behind the host's load balancer:
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*' --ws-max-size 65536
+```
 - Swagger UI Documentation: `http://127.0.0.1:8000/docs`
 - ReDoc Alternative Docs: `http://127.0.0.1:8000/redoc`
 

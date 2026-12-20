@@ -10,6 +10,7 @@ from app.core.config import settings
 logger = logging.getLogger(__name__)
 
 _client: genai.Client | None = None
+_REQUEST_TIMEOUT_MS = 60_000
 
 
 def get_client() -> genai.Client:
@@ -17,7 +18,11 @@ def get_client() -> genai.Client:
     if _client is None:
         if not settings.GEMINI_API_KEY:
             raise ValueError("GEMINI_API_KEY is not configured")
-        _client = genai.Client(api_key=settings.GEMINI_API_KEY)
+        # Without a timeout a stuck request holds a worker thread indefinitely.
+        _client = genai.Client(
+            api_key=settings.GEMINI_API_KEY,
+            http_options=types.HttpOptions(timeout=_REQUEST_TIMEOUT_MS),
+        )
     return _client
 
 
@@ -44,6 +49,12 @@ def is_quota_error(exc: Exception) -> bool:
         token in message
         for token in ("429", "quota", "resource_exhausted", "rate limit", "limit: 0")
     )
+
+
+def is_model_unavailable_error(exc: Exception) -> bool:
+    """The model name is unknown or retired; another candidate may still work."""
+    message = str(exc).lower()
+    return "404" in message or "not_found" in message or "not found" in message
 
 
 def friendly_quota_message(last_error: Exception) -> str:
@@ -115,6 +126,9 @@ def generate_with_parts(parts: list[Any], *, system_instruction: str | None = No
                 logger.warning(
                     "Quota/rate limit for %s, trying next model: %s", model_name, exc
                 )
+                continue
+            if is_model_unavailable_error(exc):
+                logger.warning("Model %s is unavailable, trying next model: %s", model_name, exc)
                 continue
             logger.error("Gemini API error with %s: %s", model_name, exc)
             raise HTTPException(
