@@ -9,7 +9,6 @@ from httpx import AsyncClient
 
 from app.core.config import Settings, settings
 
-pytestmark = pytest.mark.asyncio
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
@@ -78,6 +77,7 @@ def test_production_requires_database_url(monkeypatch):
         )
 
 
+@pytest.mark.asyncio
 async def test_production_starts_without_redis(monkeypatch):
     from app.services import presence
     monkeypatch.setattr(presence.settings, "ENVIRONMENT", "production")
@@ -89,6 +89,7 @@ async def test_production_starts_without_redis(monkeypatch):
 
 # ── Registration and login ────────────────────────────────────────────────────
 
+@pytest.mark.asyncio
 async def test_username_cannot_look_like_an_email(client: AsyncClient):
     res = await client.post("/api/auth/register", json={
         "email": "someone@example.com",
@@ -99,6 +100,7 @@ async def test_username_cannot_look_like_an_email(client: AsyncClient):
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_short_password_rejected(client: AsyncClient):
     res = await client.post("/api/auth/register", json={
         "email": f"{uuid.uuid4().hex[:8]}@example.com",
@@ -109,6 +111,7 @@ async def test_short_password_rejected(client: AsyncClient):
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_login_is_rate_limited_per_account(client: AsyncClient):
     payload, _ = await _register_and_login(client, "rl")
     codes = []
@@ -121,6 +124,7 @@ async def test_login_is_rate_limited_per_account(client: AsyncClient):
     assert 429 in codes
 
 
+@pytest.mark.asyncio
 async def test_duplicate_register_message_does_not_reveal_which_field(client: AsyncClient):
     payload, _ = await _register_and_login(client, "dup")
     res = await client.post("/api/auth/register", json={**payload, "username": f"other{uuid.uuid4().hex[:6]}"})
@@ -146,6 +150,7 @@ def _google_response(**overrides):
     return res
 
 
+@pytest.mark.asyncio
 async def test_google_requires_configured_client_id(client: AsyncClient):
     original = settings.GOOGLE_CLIENT_ID
     settings.GOOGLE_CLIENT_ID = ""
@@ -162,6 +167,7 @@ async def test_google_requires_configured_client_id(client: AsyncClient):
     {"email_verified": "false"},
     {"iss": "https://evil.example.com"},
 ])
+@pytest.mark.asyncio
 async def test_google_rejects_bad_tokens(client: AsyncClient, overrides):
     original = settings.GOOGLE_CLIENT_ID
     settings.GOOGLE_CLIENT_ID = "mock_client_id"
@@ -173,6 +179,7 @@ async def test_google_rejects_bad_tokens(client: AsyncClient, overrides):
         settings.GOOGLE_CLIENT_ID = original
 
 
+@pytest.mark.asyncio
 async def test_google_link_locks_out_preregistered_password(client: AsyncClient):
     """Someone registered the victim's email first; the victim's Google sign-in must evict them."""
     payload, attacker_headers = await _register_and_login(client, "pre")
@@ -199,6 +206,7 @@ async def test_google_link_locks_out_preregistered_password(client: AsyncClient)
 
 # ── Profile, leaderboard and nearby ───────────────────────────────────────────
 
+@pytest.mark.asyncio
 async def test_profile_cannot_write_server_owned_settings(client: AsyncClient):
     _, headers = await _register_and_login(client, "set")
     res = await client.patch(
@@ -209,12 +217,14 @@ async def test_profile_cannot_write_server_owned_settings(client: AsyncClient):
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_profile_rejects_out_of_range_location(client: AsyncClient):
     _, headers = await _register_and_login(client, "loc")
     res = await client.patch("/api/users/me/profile", json={"location_lat": 999}, headers=headers)
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_leaderboard_hides_private_fields(client: AsyncClient):
     _, headers = await _register_and_login(client, "lb")
     res = await client.get("/api/users/leaderboard", headers=headers)
@@ -225,6 +235,7 @@ async def test_leaderboard_hides_private_fields(client: AsyncClient):
         assert "xp" in entry
 
 
+@pytest.mark.asyncio
 async def test_nearby_radius_is_capped(client: AsyncClient):
     _, headers = await _register_and_login(client, "nb")
     res = await client.get("/api/users/nearby?max_distance_km=20000", headers=headers)
@@ -233,12 +244,14 @@ async def test_nearby_radius_is_capped(client: AsyncClient):
 
 # ── Uploads ───────────────────────────────────────────────────────────────────
 
+@pytest.mark.asyncio
 async def test_upload_requires_login(client: AsyncClient):
     files = {"file": ("a.png", io.BytesIO(PNG_BYTES), "image/png")}
     res = await client.post("/api/posts/attach-media", files=files)
     assert res.status_code in (401, 403)
 
 
+@pytest.mark.asyncio
 async def test_upload_checks_real_file_type(client: AsyncClient):
     _, headers = await _register_and_login(client, "up")
     files = {"file": ("evil.png", io.BytesIO(b"<html><script>alert(1)</script>"), "image/png")}
@@ -246,6 +259,7 @@ async def test_upload_checks_real_file_type(client: AsyncClient):
     assert res.status_code == 400
 
 
+@pytest.mark.asyncio
 async def test_upload_size_is_capped(client: AsyncClient):
     _, headers = await _register_and_login(client, "big")
     big = PNG_BYTES + b"\x00" * (5 * 1024 * 1024 + 1)
@@ -254,6 +268,7 @@ async def test_upload_size_is_capped(client: AsyncClient):
     assert res.status_code == 413
 
 
+@pytest.mark.asyncio
 async def test_upload_accepts_png(client: AsyncClient, tmp_path):
     _, headers = await _register_and_login(client, "ok")
     original = settings.STATIC_DIR
@@ -270,6 +285,7 @@ async def test_upload_accepts_png(client: AsyncClient, tmp_path):
 
 # ── Posts, challenges and check-ins ───────────────────────────────────────────
 
+@pytest.mark.asyncio
 async def test_users_cannot_forge_achievement_posts(client: AsyncClient):
     _, headers = await _register_and_login(client, "forge")
     res = await client.post(
@@ -280,6 +296,7 @@ async def test_users_cannot_forge_achievement_posts(client: AsyncClient):
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_post_media_url_must_be_an_upload(client: AsyncClient):
     _, headers = await _register_and_login(client, "media")
     res = await client.post(
@@ -290,6 +307,7 @@ async def test_post_media_url_must_be_an_upload(client: AsyncClient):
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_challenge_reward_is_capped(client: AsyncClient):
     _, headers = await _register_and_login(client, "ch")
     res = await client.post("/api/challenges", json={
@@ -301,6 +319,7 @@ async def test_challenge_reward_is_capped(client: AsyncClient):
     assert res.status_code == 422
 
 
+@pytest.mark.asyncio
 async def test_challenge_progress_ignores_client_days(client: AsyncClient):
     _, headers = await _register_and_login(client, "prog")
     res = await client.post("/api/challenges", json={
@@ -320,6 +339,7 @@ async def test_challenge_progress_ignores_client_days(client: AsyncClient):
     assert me["xp"] == 0
 
 
+@pytest.mark.asyncio
 async def test_second_checkin_same_day_rejected(client: AsyncClient):
     _, headers = await _register_and_login(client, "ci")
     body = {"duration_minutes": 30, "intensity": "Medium"}
@@ -333,12 +353,14 @@ async def test_second_checkin_same_day_rejected(client: AsyncClient):
 
 # ── Errors and headers ────────────────────────────────────────────────────────
 
+@pytest.mark.asyncio
 async def test_security_headers_present(client: AsyncClient):
     res = await client.get("/")
     assert res.headers.get("x-content-type-options") == "nosniff"
     assert res.headers.get("x-frame-options") == "DENY"
 
 
+@pytest.mark.asyncio
 async def test_cors_does_not_allow_unknown_origins(client: AsyncClient):
     res = await client.options(
         "/api/auth/login",

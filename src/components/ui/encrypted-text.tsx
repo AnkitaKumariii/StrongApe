@@ -1,4 +1,10 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
+
+/** A stable pseudo-random number in [0, 1) for a pair of integers (pure, so safe in render). */
+function noise(a: number, b: number): number {
+  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
 
 interface EncryptedTextProps {
   text: string;
@@ -17,9 +23,15 @@ export function EncryptedText({
   const [finalizedCount, setFinalizedCount] = useState(0);
   const [scrambleSeed, setScrambleSeed] = useState(0);
 
+  // Start the reveal again when the text changes.
+  const [shownText, setShownText] = useState(text);
+  if (shownText !== text) {
+    setShownText(text);
+    setFinalizedCount(0);
+  }
+
   // Animate the reveal progress
   useEffect(() => {
-    setFinalizedCount(0);
     let iteration = 0;
     const textLength = text.length;
 
@@ -47,10 +59,10 @@ export function EncryptedText({
   const remainingPart = text.slice(finalizedCount);
   const scrambledPart = remainingPart
     .split("")
-    .map((char) => {
+    .map((char, i) => {
       if (char === " ") return " ";
       // Pick a pseudo-random character from the charset using the scramble seed
-      const charIndex = Math.floor(Math.random() * charset.length);
+      const charIndex = Math.floor(noise(scrambleSeed, i + finalizedCount) * charset.length);
       return charset[charIndex];
     })
     .join("");

@@ -18,5 +18,15 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // `const { unwanted, ...rest } = obj` is the normal way to drop a field.
+      '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
+  },
+  {
+    // shadcn/ui components export their variant helpers, and the auth context exports
+    // its hook next to the provider. That only affects hot reload in development.
+    files: ['src/components/ui/**/*.tsx', 'src/context/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
 ])

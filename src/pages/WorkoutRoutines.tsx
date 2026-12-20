@@ -224,7 +224,7 @@ export function WorkoutRoutines() {
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
                     <p className="text-xs font-bold text-slate-400 uppercase">Goal</p>
                     <p className="font-bold text-slate-900 mt-1">
-                      {GOAL_LABELS[fitnessProfile.primaryGoal] || fitnessProfile.primaryGoal}
+                      {GOAL_LABELS[fitnessProfile.primaryGoal ?? ""] || fitnessProfile.primaryGoal}
                     </p>
                   </div>
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">

@@ -1,5 +1,10 @@
 import { cn } from "@/lib/utils";
-import React from "react";
+
+/** A stable pseudo-random number in [0, 1) for a pair of integers (pure, so safe in render). */
+function noise(a: number, b: number): number {
+  const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
 
 export const Meteors = ({
   number,
@@ -11,7 +16,7 @@ export const Meteors = ({
   const meteors = new Array(number || 20).fill(true);
   return (
     <>
-      {meteors.map((el, idx) => (
+      {meteors.map((_, idx) => (
         <span
           key={"meteor" + idx}
           className={cn(
@@ -20,10 +25,10 @@ export const Meteors = ({
             className
           )}
           style={{
-            top: Math.floor(Math.random() * 100) + "%",
-            left: Math.floor(Math.random() * 100) + "%",
-            animationDelay: Math.random() * (0.8 - 0.2) + 0.2 + "s",
-            animationDuration: Math.floor(Math.random() * (4 - 1) + 1) + "s",
+            top: Math.floor(noise(idx, 1) * 100) + "%",
+            left: Math.floor(noise(idx, 2) * 100) + "%",
+            animationDelay: noise(idx, 3) * (0.8 - 0.2) + 0.2 + "s",
+            animationDuration: Math.floor(noise(idx, 4) * (4 - 1) + 1) + "s",
           }}
         ></span>
       ))}

@@ -78,17 +78,3 @@ def decode_token_payload(token: str) -> Union[dict, None]:
     except jwt.PyJWTError:
         return None
     return payload if isinstance(payload.get("sub"), str) else None
-
-
-def decode_token(token: str) -> Union[str, None]:
-    try:
-        payload = jwt.decode(
-            token,
-            settings.JWT_SECRET_KEY,
-            algorithms=[settings.JWT_ALGORITHM],
-            options={"require": ["exp", "sub"]},
-        )
-        sub = payload.get("sub")
-        return sub if isinstance(sub, str) else None
-    except jwt.PyJWTError:
-        return None

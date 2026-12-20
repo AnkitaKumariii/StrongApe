@@ -1,4 +1,5 @@
-import React, { useState } from "react"
+import React, { useState, useEffectEvent } from "react"
+import { errorMessage } from "@/lib/api"
 import { useAuth } from "@/context/AuthContext"
 import { Sidebar } from "./Sidebar"
 import { MobileNav } from "./MobileNav"
@@ -48,41 +49,39 @@ export function Layout({ children }: LayoutProps) {
         : "";
 
   const [error, setError] = useState("");
-  const [formLoading, setFormLoading] = useState(false);
 
   const resetForm = () => {
     setError("");
   };
 
-  const handleGoogleCallback = async (response: any) => {
+  // An effect event always sees the latest state, so the Google effects below
+  // don't need to re-run (and re-initialise Google) on every render.
+  const handleGoogleCallback = useEffectEvent(async (response: GoogleCredentialResponse) => {
     setError("");
-    setFormLoading(true);
     try {
       await loginWithGoogle(response.credential);
       setIsLoginOpen(false);
       setIsRegisterOpen(false);
       resetForm();
-    } catch (err: any) {
-      setError(err.message || "Google authentication failed.");
-    } finally {
-      setFormLoading(false);
+    } catch (err) {
+      setError(errorMessage(err, "Google authentication failed."));
     }
-  };
+  });
 
   // Google One Tap Effect
+  const isGuest = !!user && user.id === 0;
   React.useEffect(() => {
-    const isGuest = user && user.id === 0;
     if (googleClientId && isGuest) {
       const initOneTap = () => {
-        const googleObj = (window as any).google;
+        const googleObj = window.google;
         if (googleObj) {
           googleObj.accounts.id.initialize({
             client_id: googleClientId,
-            callback: handleGoogleCallback,
+            callback: (response) => handleGoogleCallback(response),
             auto_select: false,
           });
           
-          googleObj.accounts.id.prompt((notification: any) => {
+          googleObj.accounts.id.prompt((notification) => {
             if (notification.isNotDisplayed()) {
               console.log("One Tap prompt not displayed:", notification.getNotDisplayedReason());
             } else if (notification.isSkippedMoment()) {
@@ -108,17 +107,17 @@ export function Layout({ children }: LayoutProps) {
         cancelled = true;
       };
     }
-  }, [googleClientId, user?.id]);
+  }, [googleClientId, isGuest]);
 
   // Google Modals Button Effect
   React.useEffect(() => {
     if (googleClientId && (isLoginOpen || isRegisterOpen)) {
       const initGoogleBtn = () => {
-        const googleObj = (window as any).google;
+        const googleObj = window.google;
         if (googleObj) {
           googleObj.accounts.id.initialize({
             client_id: googleClientId,
-            callback: handleGoogleCallback,
+            callback: (response) => handleGoogleCallback(response),
             auto_select: false,
           });
 

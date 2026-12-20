@@ -1,57 +1,66 @@
-import { useState, useEffect } from "react"
-import { Check, User, Target, Scale, Ruler, ChevronDown, X } from "lucide-react"
+import { useState } from "react"
+import { errorMessage } from "@/lib/api"
+import { User, Target, Scale, Ruler, ChevronDown, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth, type FitnessProfile } from "@/context/AuthContext"
 import { GlowingEffect } from "@/components/ui/glowing-effect"
 import { BackgroundBeams } from "@/components/ui/background-beams"
 import TrueFocus from "@/components/ui/TrueFocus"
 
+interface FitnessFormData {
+  primaryGoal: string
+  weight: string
+  height: string
+  dietMeat: boolean
+  dietLactose: boolean
+  dietVegan: boolean
+  dietGlutenFree: boolean
+  dietNutFree: boolean
+  allergyInput: string
+  allergies: string[]
+  eatingStyle: string
+  caffeine: string
+  sugar: string
+}
+
+type SavedProfile = FitnessProfile
+
+function formFromProfile(fp: SavedProfile | undefined): FitnessFormData {
+  return {
+    primaryGoal: fp?.primaryGoal || "",
+    weight: fp?.weight || "",
+    height: fp?.height || "",
+    dietMeat: fp?.dietMeat ?? true,
+    dietLactose: fp?.dietLactose ?? false,
+    dietVegan: fp?.dietVegan ?? false,
+    dietGlutenFree: fp?.dietGlutenFree ?? false,
+    dietNutFree: fp?.dietNutFree ?? false,
+    allergyInput: "",
+    allergies: fp?.allergies || [],
+    eatingStyle: fp?.eatingStyle || "",
+    caffeine: fp?.caffeine || "",
+    sugar: fp?.sugar || "",
+  }
+}
+
 export function FitnessProfileSetup() {
   const { user, updateProfile } = useAuth()
+  const savedProfile = user?.settings?.fitness_profile
   const [saveLoading, setSaveLoading] = useState(false)
   const [saveError, setSaveError] = useState("")
-  const [saveSuccess, setSaveSuccess] = useState(() => !!user?.settings?.fitness_profile)
+  const [saveSuccess, setSaveSuccess] = useState(() => !!savedProfile)
 
-  const [formData, setFormData] = useState({
-    primaryGoal: "",
-    weight: "",
-    height: "",
-    dietMeat: true,
-    dietLactose: false,
-    dietVegan: false,
-    dietGlutenFree: false,
-    dietNutFree: false,
-    allergyInput: "",
-    allergies: [] as string[],
-    eatingStyle: "",
-    caffeine: "",
-    sugar: ""
-  })
+  const [formData, setFormData] = useState(() => formFromProfile(savedProfile))
 
-  // Pre-fill form from user settings if already populated
-  useEffect(() => {
-    if (user?.settings?.fitness_profile) {
-      const fp = user.settings.fitness_profile
-      setFormData({
-        primaryGoal: fp.primaryGoal || "",
-        weight: fp.weight || "",
-        height: fp.height || "",
-        dietMeat: fp.dietMeat !== undefined ? fp.dietMeat : true,
-        dietLactose: fp.dietLactose !== undefined ? fp.dietLactose : false,
-        dietVegan: fp.dietVegan !== undefined ? fp.dietVegan : false,
-        dietGlutenFree: fp.dietGlutenFree !== undefined ? fp.dietGlutenFree : false,
-        dietNutFree: fp.dietNutFree !== undefined ? fp.dietNutFree : false,
-        allergyInput: "",
-        allergies: fp.allergies || [],
-        eatingStyle: fp.eatingStyle || "",
-        caffeine: fp.caffeine || "",
-        sugar: fp.sugar || ""
-      })
-    }
-  }, [user])
+  // Pre-fill the form again whenever the saved profile changes (e.g. after sign-in).
+  const [syncedProfile, setSyncedProfile] = useState(savedProfile)
+  if (savedProfile !== syncedProfile) {
+    setSyncedProfile(savedProfile)
+    if (savedProfile) setFormData(formFromProfile(savedProfile))
+  }
 
-  const handleInputChange = (field: keyof typeof formData, value: any) => {
+  const handleInputChange = <K extends keyof FitnessFormData>(field: K, value: FitnessFormData[K]) => {
     setFormData(prev => ({ ...prev, [field]: value }))
   }
 
@@ -112,8 +121,8 @@ export function FitnessProfileSetup() {
         }
       })
       setSaveSuccess(true)
-    } catch (err: any) {
-      setSaveError(err.message || "Failed to save fitness profile.")
+    } catch (err) {
+      setSaveError(errorMessage(err, "Failed to save fitness profile."))
     } finally {
       setSaveLoading(false)
     }

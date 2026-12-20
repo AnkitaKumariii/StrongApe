@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -10,9 +10,10 @@ import { StreakBadge } from "@/components/domain/StreakBadge"
 import { XPProgress } from "@/components/domain/XPProgress"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Settings, Edit2, MapPin, Calendar, Award, Activity, Target, Scale, Ruler, Utensils, Coffee, Candy, ShieldAlert } from "lucide-react"
+import { Settings, Edit2, MapPin, Calendar, Award, Activity, Target, Scale, Utensils, Coffee, Candy, ShieldAlert } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
-import { api } from "@/lib/api"
+import { api, errorMessage } from "@/lib/api"
+import { useLoader } from "@/lib/useLoader"
 import { useTheme } from "@/lib/useTheme"
 
 interface PostAuthor {
@@ -44,8 +45,13 @@ export function Profile() {
   const { user, updateProfile } = useAuth();
   
   // Profile state and lists
-  const [workouts, setWorkouts] = useState<Post[]>([]);
-  const [loadingWorkouts, setLoadingWorkouts] = useState(true);
+  // Ask the server for this user's check-ins only, so older workouts aren't lost
+  // behind everyone else's newer posts. Guests (id 0) have none.
+  const { data: workouts, loading: loadingWorkouts } = useLoader<Post[]>(
+    user?.id ? `workouts:${user.id}` : null,
+    () => api.get<Post[]>(`/api/posts?user_id=${user?.id}&post_type=check_in&limit=100`),
+    [],
+  );
 
   // Edit Profile dialog states
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -68,32 +74,6 @@ export function Profile() {
       setSettingsError(err instanceof Error && err.message ? err.message : "Couldn't save the setting.");
     }
   };
-
-  const fetchUserWorkouts = async () => {
-    try {
-      setLoadingWorkouts(true);
-      // Ask the server for this user's check-ins only, so older workouts aren't
-      // lost behind everyone else's newer posts.
-      const data = await api.get<Post[]>(
-        `/api/posts?user_id=${user?.id}&post_type=check_in&limit=100`
-      );
-      setWorkouts(data);
-    } catch (err) {
-      console.error("Failed to fetch workouts:", err);
-    } finally {
-      setLoadingWorkouts(false);
-    }
-  };
-
-  useEffect(() => {
-    if (user?.id) {
-      fetchUserWorkouts();
-    } else {
-      // Guests (id 0) have no workouts to load.
-      setWorkouts([]);
-      setLoadingWorkouts(false);
-    }
-  }, [user?.id]);
 
   const openEditDialog = () => {
     setFullName(user?.full_name || "");
@@ -129,8 +109,8 @@ export function Profile() {
       });
 
       setIsEditOpen(false);
-    } catch (err: any) {
-      setEditError(err.message || "Failed to update profile.");
+    } catch (err) {
+      setEditError(errorMessage(err, "Failed to update profile."));
     } finally {
       setEditLoading(false);
     }
@@ -316,8 +296,8 @@ export function Profile() {
               </Card>
             ) : (() => {
               const fp = user.settings.fitness_profile;
-              const weightNum = parseFloat(fp.weight);
-              const heightNum = parseFloat(fp.height) / 100; // in meters
+              const weightNum = parseFloat(fp.weight ?? "");
+              const heightNum = parseFloat(fp.height ?? "") / 100; // in meters
               const bmi = (weightNum && heightNum) ? (weightNum / (heightNum * heightNum)).toFixed(1) : null;
               
               let bmiCategory = "";
@@ -426,7 +406,7 @@ export function Profile() {
                         </div>
                         <div className="text-xs font-bold text-slate-400 uppercase">Primary Goal</div>
                         <div className="text-2xl font-black text-slate-900 mt-1">
-                          {goalLabels[fp.primaryGoal] || fp.primaryGoal}
+                          {goalLabels[fp.primaryGoal ?? ""] || fp.primaryGoal}
                         </div>
                       </div>
                     </Card>
@@ -442,7 +422,7 @@ export function Profile() {
                           </div>
                           <div>
                             <div className="text-xs font-bold text-slate-400 uppercase">Eating Style</div>
-                            <div className="font-bold text-slate-800 mt-0.5">{eatingStyleLabels[fp.eatingStyle] || fp.eatingStyle}</div>
+                            <div className="font-bold text-slate-800 mt-0.5">{eatingStyleLabels[fp.eatingStyle ?? ""] || fp.eatingStyle}</div>
                           </div>
                         </div>
 

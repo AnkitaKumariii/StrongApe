@@ -1,6 +1,28 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { api, APIError, UNAUTHORIZED_EVENT } from "@/lib/api";
 
+/** Saved by the "Your Fitness Profile" form on the homepage. */
+export interface FitnessProfile {
+  primaryGoal?: string;
+  weight?: string;
+  height?: string;
+  dietMeat?: boolean;
+  dietLactose?: boolean;
+  dietVegan?: boolean;
+  dietGlutenFree?: boolean;
+  dietNutFree?: boolean;
+  allergies?: string[];
+  eatingStyle?: string;
+  caffeine?: string;
+  sugar?: string;
+}
+
+export interface UserSettings {
+  notifications?: boolean;
+  fitness_profile?: FitnessProfile;
+  [key: string]: unknown;
+}
+
 export interface User {
   id: number;
   email: string;
@@ -13,7 +35,7 @@ export interface User {
   gym_name: string | null;
   location_lat: number | null;
   location_lon: number | null;
-  settings: Record<string, any>;
+  settings: UserSettings;
   created_at: string;
 }
 
@@ -30,7 +52,7 @@ interface AuthContextType {
     avatar_url?: string;
     location_lat?: number | null;
     location_lon?: number | null;
-    settings?: Record<string, any>;
+    settings?: UserSettings;
   }) => Promise<void>;
   refreshProfile: () => Promise<void>;
   isLoginOpen: boolean;
@@ -92,6 +114,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isAuthError = (error: unknown) =>
     error instanceof APIError && (error.status === 401 || error.status === 403);
 
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem(USER_CACHE_KEY);
+    setToken(null);
+    setUser(GUEST_USER);
+  };
+
   const refreshProfile = async () => {
     try {
       const userData = await api.get<User>("/api/users/me");
@@ -101,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isAuthError(error)) logout();
     }
   };
+
 
   // Keep the cached profile in step with the signed-in user.
   useEffect(() => {
@@ -218,20 +248,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(data.access_token);
   };
 
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem(USER_CACHE_KEY);
-    setToken(null);
-    setUser(GUEST_USER);
-  };
-
   const updateProfile = async (profileData: {
     full_name?: string;
     gym_name?: string | null;
     avatar_url?: string;
     location_lat?: number | null;
     location_lon?: number | null;
-    settings?: Record<string, any>;
+    settings?: UserSettings;
   }) => {
     const updatedUser = await api.patch<User>("/api/users/me/profile", profileData);
     setUser(updatedUser);

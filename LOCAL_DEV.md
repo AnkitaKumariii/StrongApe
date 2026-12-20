@@ -18,7 +18,7 @@ The chat system requires a running Redis instance to track who is currently onli
 3. Open a **new terminal window** and run:
 
 ```bash
-cd /Users/shubhamkumar/Desktop/StrongApe
+cd <path-to>/StrongApe
 docker compose up -d redis
 ```
 
@@ -31,7 +31,7 @@ docker compose up -d redis
 In a new terminal window, activate the Python virtual environment and start the server:
 
 ```bash
-cd /Users/shubhamkumar/Desktop/StrongApe/backend
+cd <path-to>/StrongApe/backend
 source ../venv/bin/activate
 uvicorn app.main:app --reload
 ```
@@ -45,7 +45,7 @@ The backend API will be available at: `http://localhost:8000`
 In another new terminal window, start the React frontend:
 
 ```bash
-cd /Users/shubhamkumar/Desktop/StrongApe
+cd <path-to>/StrongApe
 npm run dev
 ```
 

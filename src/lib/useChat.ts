@@ -97,9 +97,19 @@ function mergeHistory(current: Message[], history: Message[]): Message[] {
 
 export function useChat(threadId: number | null, recipientId?: number | null) {
   const [messages, setMessages] = useState<Message[]>([]);
-  const [loadingMessages, setLoadingMessages] = useState(false);
-  const [wsStatus, setWsStatus] = useState<WsStatus>("closed");
+  const [loadingMessages, setLoadingMessages] = useState(threadId !== null);
+  const [wsStatus, setWsStatus] = useState<WsStatus>(threadId !== null ? "connecting" : "closed");
   const [recipientOnline, setRecipientOnline] = useState(false);
+
+  // Switching chats clears the old one straight away (during render, not in an effect).
+  const [shownThreadId, setShownThreadId] = useState(threadId);
+  if (shownThreadId !== threadId) {
+    setShownThreadId(threadId);
+    setMessages([]);
+    setLoadingMessages(threadId !== null);
+    setWsStatus(threadId !== null ? "connecting" : "closed");
+    setRecipientOnline(false);
+  }
 
   const wsRef = useRef<WebSocket | null>(null);
   const retryCountRef = useRef(0);
@@ -110,7 +120,11 @@ export function useChat(threadId: number | null, recipientId?: number | null) {
   const activeThreadRef = useRef<number | null>(null);
 
   const recipientIdRef = useRef(recipientId);
-  recipientIdRef.current = recipientId;
+  useEffect(() => {
+    recipientIdRef.current = recipientId;
+  }, [recipientId]);
+  // Lets a retry timer reopen the socket without openSocket referring to itself.
+  const openSocketRef = useRef<(id: number) => void>(() => {});
 
   const clearPendingTimer = (optId: string) => {
     const t = pendingTimersRef.current.get(optId);
@@ -264,12 +278,16 @@ export function useChat(threadId: number | null, recipientId?: number | null) {
       setWsStatus("reconnecting");
       const delay = Math.min(500 * 2 ** (retryCountRef.current - 1), MAX_BACKOFF_MS);
       retryTimerRef.current = setTimeout(() => {
-        if (activeThreadRef.current === id) openSocket(id);
+        if (activeThreadRef.current === id) openSocketRef.current(id);
       }, delay);
     };
 
     ws.onerror = () => ws.close();
   }, [teardownSocket, loadHistory]);
+
+  useEffect(() => {
+    openSocketRef.current = openSocket;
+  }, [openSocket]);
 
   /** Start again after the hook gave up ("failed"). */
   const reconnect = useCallback(() => {
@@ -366,16 +384,11 @@ export function useChat(threadId: number | null, recipientId?: number | null) {
     const pendingTimers = pendingTimersRef.current;
     if (!threadId) {
       activeThreadRef.current = null;
-      setMessages([]);
-      setWsStatus("closed");
-      setRecipientOnline(false);
       return;
     }
 
     activeThreadRef.current = threadId;
     retryCountRef.current = 0;
-    setMessages([]);
-    setLoadingMessages(true);
 
     // 1. Load history via REST (reliable, always works)
     const controller = new AbortController();
@@ -387,7 +400,9 @@ export function useChat(threadId: number | null, recipientId?: number | null) {
         if (!controller.signal.aborted) setLoadingMessages(false);
       });
 
-    // 2. Open WebSocket for real-time delivery
+    // 2. Open WebSocket for real-time delivery. Connecting is the external system this
+    // effect syncs with; openSocket records its status ("connecting") as it starts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     openSocket(threadId);
 
     return () => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect, useEffectEvent, useRef } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { useSearchParams } from "react-router-dom"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { MessageSquare, Send, Plus, ArrowLeft, CheckCheck, Trash2, Search, X, Wifi, WifiOff, Loader2, Clock, AlertCircle, RefreshCw } from "lucide-react"
+import { MessageSquare, Send, Plus, ArrowLeft, CheckCheck, Trash2, Search, X, WifiOff, Loader2, Clock, AlertCircle, RefreshCw } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
@@ -46,7 +46,7 @@ export function Messages() {
   const { user, token } = useAuth();
 
   // ── Thread / sidebar state ────────────────────────────────────────────────
-  const [threads, setThreads] = useState<ChatThread[]>([]);
+  const [threadList, setThreads] = useState<ChatThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<number | null>(null);
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -62,72 +62,76 @@ export function Messages() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // ── WebSocket-powered chat hook ───────────────────────────────────────────
-  // activeRecipient is derived below — we read it via a ref inside the hook so
-  // we use a stable state-derived value here. We pass it as a prop so the hook
-  // can fire presence_check for the correct user when the WS connects.
-  const activeRecipientIdRef = React.useRef<number | null | undefined>(null);
-  // Derive before useChat so we can pass it in:
-  const activeThread_pre = threads.find((t) => t.id === activeThreadId);
+  // The recipient is passed in so the hook can ask whether they are online.
+  const activeThread_pre = threadList.find((t) => t.id === activeThreadId);
   const activeRecipientId_pre = activeThread_pre
     ? (activeThread_pre.participants.find((p) => p.id !== user?.id) || activeThread_pre.participants[0])?.id
     : null;
-  activeRecipientIdRef.current = activeRecipientId_pre;
 
   const { messages, setMessages, loadingMessages, wsStatus, recipientOnline, sendMessage, retryMessage, reconnect } = useChat(
     activeThreadId,
     activeRecipientId_pre ?? null
   );
 
+  // The open chat's newest message is also its sidebar preview, and it has no unread messages.
+  const latestMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+  const threads = latestMessage
+    ? threadList.map((t) =>
+        t.id === activeThreadId ? { ...t, last_message: latestMessage, unread_count: 0 } : t
+      )
+    : threadList;
+  const showThreadsLoading = loadingThreads && !!token;
+
   // ── Fetch thread list (REST) ──────────────────────────────────────────────
-  const fetchThreads = async (selectThreadId?: number, isPolling = false) => {
+  const applyThreads = (data: ChatThread[], selectThreadId?: number, isPolling = false) => {
+    setThreads(data);
+    if (selectThreadId) {
+      setActiveThreadId(selectThreadId);
+    } else if (!isPolling && data.length > 0) {
+      setActiveThreadId((current) => (current === null ? data[0].id : current));
+    }
+  };
+
+  const fetchThreads = async (selectThreadId?: number) => {
     try {
-      if (!isPolling) setLoadingThreads(true);
-      const data = await api.get<ChatThread[]>("/api/chats/threads");
-      setThreads(data);
-      if (selectThreadId) {
-        setActiveThreadId(selectThreadId);
-      } else if (!isPolling && data.length > 0) {
-        setActiveThreadId((current) => (current === null ? data[0].id : current));
-      }
+      applyThreads(await api.get<ChatThread[]>("/api/chats/threads"), selectThreadId);
     } catch (err) {
       console.error("Failed to fetch chat threads:", err);
-    } finally {
-      if (!isPolling) setLoadingThreads(false);
     }
   };
 
   // ── Thread sidebar poll (low-frequency, unread counts only) ──────────────
   // Needs a signed-in user; re-run after login. Polling pauses while the tab is hidden.
+  const onThreadsLoaded = useEffectEvent((data: ChatThread[], isPolling: boolean) => {
+    applyThreads(data, undefined, isPolling);
+  });
   useEffect(() => {
-    if (!token) {
-      setLoadingThreads(false);
-      return;
-    }
-    fetchThreads();
+    if (!token) return;
+    let cancelled = false;
+    const loadThreads = (isPolling: boolean) =>
+      api
+        .get<ChatThread[]>("/api/chats/threads")
+        .then((data) => {
+          if (!cancelled) onThreadsLoaded(data, isPolling);
+        })
+        .catch((err) => console.error("Failed to fetch chat threads:", err))
+        .finally(() => {
+          if (!cancelled && !isPolling) setLoadingThreads(false);
+        });
+    loadThreads(false);
     const id = setInterval(() => {
-      if (!document.hidden) fetchThreads(undefined, true);
+      if (!document.hidden) loadThreads(true);
     }, 10_000);
     const onVisible = () => {
-      if (!document.hidden) fetchThreads(undefined, true);
+      if (!document.hidden) loadThreads(true);
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      cancelled = true;
       clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [token]);
-
-  // ── Sync last_message preview in the sidebar when new messages arrive ─────
-  useEffect(() => {
-    if (messages.length > 0 && activeThreadId !== null) {
-      const latest = messages[messages.length - 1];
-      setThreads((prev) =>
-        prev.map((t) =>
-          t.id === activeThreadId ? { ...t, last_message: latest, unread_count: 0 } : t
-        )
-      );
-    }
-  }, [messages, activeThreadId]);
 
   // ── Auto-scroll ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -142,7 +146,7 @@ export function Messages() {
       if (data && data.length > 0) {
         setNearbyUsers(data);
       } else {
-        const fallbackData = await api.get<any[]>("/api/users/leaderboard?limit=10");
+        const fallbackData = await api.get<Omit<NearbyUser, "distance_km">[]>("/api/users/leaderboard?limit=10");
         const mapped = fallbackData
           .filter((u) => u.id !== user?.id)
           .map((u) => ({ ...u, distance_km: 0 }));
@@ -344,7 +348,7 @@ export function Messages() {
           </div>
 
           <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
-            {loadingThreads && threads.length === 0 ? (
+            {showThreadsLoading && threads.length === 0 ? (
               <div className="space-y-1 p-2">
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="flex items-center gap-3 p-3 rounded-2xl animate-pulse">

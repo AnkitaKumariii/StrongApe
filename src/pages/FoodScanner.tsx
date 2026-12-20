@@ -3,7 +3,7 @@ import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { api } from "@/lib/api"
-import { Camera, Upload, Loader2, Flame, Beef, Wheat, Droplets, AlertCircle } from "lucide-react"
+import { Camera, Loader2, Flame, Beef, Wheat, Droplets, AlertCircle } from "lucide-react"
 import TextType from "@/components/ui/TextType"
 import { CanvasText } from "@/components/ui/canvas-text"
 import { FileUpload } from "@/components/ui/file-upload"
@@ -36,7 +36,6 @@ const MAX_SIZE = 5 * 1024 * 1024
 export function FoodScanner() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const cameraInputRef = useRef<HTMLInputElement>(null)
-  const [isDragging, setIsDragging] = useState(false)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,16 +75,6 @@ export function FoodScanner() {
       setLoading(false)
     }
   }, [])
-
-  const onDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault()
-      setIsDragging(false)
-      const file = e.dataTransfer.files[0]
-      if (file) analyzeFile(file)
-    },
-    [analyzeFile]
-  )
 
   // Free the preview's memory when it is replaced or the page closes.
   useEffect(() => {

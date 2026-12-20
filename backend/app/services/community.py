@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from app.models.community import Community, CommunityMember
 from app.schemas.community import CommunityCreate, CommunityUpdate
 from app.core.errors import NotFoundException, BadRequestException, ForbiddenException
@@ -22,16 +23,21 @@ class CommunityService:
             category=obj_in.category
         )
         db.add(db_comm)
-        await db.flush()  # get the id without committing
+        try:
+            await db.flush()  # get the id without committing
 
-        # Auto-join creator as admin
-        admin_member = CommunityMember(
-            community_id=db_comm.id,
-            user_id=creator_id,
-            role="admin"
-        )
-        db.add(admin_member)
-        await db.commit()
+            # Auto-join creator as admin
+            admin_member = CommunityMember(
+                community_id=db_comm.id,
+                user_id=creator_id,
+                role="admin"
+            )
+            db.add(admin_member)
+            await db.commit()
+        except IntegrityError:
+            # Someone created the same name between our check and the insert.
+            await db.rollback()
+            raise BadRequestException("A community with this name already exists")
         await db.refresh(db_comm)
         return db_comm
 
@@ -75,7 +81,11 @@ class CommunityService:
         if obj_in.category is not None:
             comm.category = obj_in.category
 
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raise BadRequestException("A community with this name already exists")
         await db.refresh(comm)
 
         # Re-load members for fresh count
@@ -179,7 +189,12 @@ class CommunityService:
             
         new_member = CommunityMember(community_id=community_id, user_id=user_id, role="member")
         db.add(new_member)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:
+            # A double click sent two joins at once; the first one won.
+            await db.rollback()
+            raise BadRequestException("You are already a member of this community")
         await db.refresh(new_member)
         return new_member
 

@@ -9,6 +9,7 @@ if sys.stderr.encoding.lower() != 'utf-8':
     sys.stderr.reconfigure(encoding='utf-8')
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,6 +26,37 @@ from app.services import presence as presence_store
 
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Redis is optional: presence and rate limits fall back to in-process memory.
+    try:
+        await presence_store.init_redis()
+    except Exception as exc:
+        logger.warning(
+            "Redis unavailable (%s). Online status and rate limits are kept in memory. "
+            "Check REDIS_URL if you expected Redis.",
+            type(exc).__name__,
+        )
+
+    # Database is required; crash startup if it fails
+    try:
+        await run_migrations()
+        async with AsyncSessionLocal() as db:
+            await ChallengeService.ensure_default_challenges(db)
+    except Exception as exc:
+        # Don't log DATABASE_URL: it contains the database password.
+        logger.error(
+            "Database connection failed (%s). Check DATABASE_URL in backend/.env — "
+            "use SQLite for local dev or start PostgreSQL with `docker-compose up -d`.",
+            type(exc).__name__,
+        )
+        raise
+
+    yield
+
+    await presence_store.close_redis()
+
+
 app = FastAPI(
     title=settings.APP_NAME,
     description="Backend API for StrongApe - the gamified fitness social network",
@@ -33,6 +65,7 @@ app = FastAPI(
     docs_url=None if settings.is_production else "/docs",
     redoc_url=None if settings.is_production else "/redoc",
     openapi_url=None if settings.is_production else "/openapi.json",
+    lifespan=lifespan,
 )
 
 # CORS: explicit origin allowlist. Auth uses a bearer header, not cookies.
@@ -70,37 +103,6 @@ app.mount("/static/uploads", StaticFiles(directory=uploads_dir), name="static")
 
 # Register global error handlers
 register_error_handlers(app)
-
-@app.on_event("startup")
-async def on_startup():
-    # Redis is optional: presence and rate limits fall back to in-process memory.
-    try:
-        await presence_store.init_redis()
-    except Exception as exc:
-        logger.warning(
-            "Redis unavailable (%s). Online status and rate limits are kept in memory. "
-            "Check REDIS_URL if you expected Redis.",
-            type(exc).__name__,
-        )
-
-    # Database is required; crash startup if it fails
-    try:
-        await run_migrations()
-        async with AsyncSessionLocal() as db:
-            await ChallengeService.ensure_default_challenges(db)
-    except Exception as exc:
-        # Don't log DATABASE_URL: it contains the database password.
-        logger.error(
-            "Database connection failed (%s). Check DATABASE_URL in backend/.env — "
-            "use SQLite for local dev or start PostgreSQL with `docker-compose up -d`.",
-            type(exc).__name__,
-        )
-        raise exc
-
-
-@app.on_event("shutdown")
-async def on_shutdown():
-    await presence_store.close_redis()
 
 @app.get("/")
 async def root():

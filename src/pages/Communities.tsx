@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { Input } from "@/components/ui/input"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Users, Search, Plus, ChevronRight, ChevronLeft, TrendingUp, Star, Flame, Dumbbell, Wind, Zap, Activity, Shield, Pencil, Trash2 } from "lucide-react"
-import { api } from "@/lib/api"
+import { api, errorMessage } from "@/lib/api"
+import { useLoader } from "@/lib/useLoader"
 import { useAuth } from "@/context/AuthContext"
 import { motion, AnimatePresence } from "framer-motion"
 
@@ -177,9 +178,22 @@ type TabValue = typeof FILTER_TABS[number]["value"];
 
 export function Communities() {
   const { token } = useAuth();
-  const [communities, setCommunities] = useState<Community[]>([]);
-  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabValue>("all");
+  // Needs a signed-in user; loads again after login and on tab change.
+  const {
+    data: communities,
+    setData: setCommunities,
+    loading,
+    reload: reloadCommunities,
+  } = useLoader<Community[]>(
+    token ? `communities:${activeTab}:${token}` : null,
+    () => {
+      if (activeTab === "joined") return api.get<Community[]>("/api/communities/joined");
+      if (activeTab === "all") return api.get<Community[]>("/api/communities");
+      return api.get<Community[]>(`/api/communities?category=${encodeURIComponent(activeTab)}`);
+    },
+    [],
+  );
   const [searchText, setSearchText] = useState("");
 
   // Create Community Dialog
@@ -231,40 +245,11 @@ export function Communities() {
     tabsRef.current.scrollBy({ left: dir === "left" ? -200 : 200, behavior: "smooth" });
   };
 
-  const fetchCommunities = async (tab?: TabValue) => {
-    const currentTab = tab ?? activeTab;
-    try {
-      setLoading(true);
-      let data: Community[] = [];
-      if (currentTab === "joined") {
-        data = await api.get<Community[]>("/api/communities/joined");
-      } else if (currentTab === "all") {
-        data = await api.get<Community[]>("/api/communities");
-      } else {
-        data = await api.get<Community[]>(`/api/communities?category=${encodeURIComponent(currentTab)}`);
-      }
-      setCommunities(data);
-    } catch (err) {
-      console.error("Failed to fetch communities:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Needs a signed-in user; re-run after login and on tab change.
-  useEffect(() => {
-    if (!token) {
-      setLoading(false);
-      return;
-    }
-    fetchCommunities(activeTab);
-  }, [activeTab, token]);
-
   const handleJoin = async (id: number) => {
     try {
       await api.post(`/api/communities/${id}/join`);
-      setCommunities(
-        communities.map((c) =>
+      setCommunities((prev) =>
+        prev.map((c) =>
           c.id === id ? { ...c, is_member: true, member_count: c.member_count + 1 } : c
         )
       );
@@ -311,11 +296,11 @@ export function Communities() {
       });
 
       // Update in-place in the list
-      setCommunities(communities.map((c) => c.id === editCommunity.id ? { ...c, ...updated } : c));
+      setCommunities((prev) => prev.map((c) => c.id === editCommunity.id ? { ...c, ...updated } : c));
       setEditOpen(false);
       setEditCommunity(null);
-    } catch (err: any) {
-      setEditError(err.message || "Failed to update community.");
+    } catch (err) {
+      setEditError(errorMessage(err, "Failed to update community."));
     } finally {
       setEditLoading(false);
     }
@@ -356,10 +341,10 @@ export function Communities() {
       setCategory("Powerlifting");
       setIsOpen(false);
       // Show the new group even if "All Groups" is already selected.
-      if (activeTab === "all") fetchCommunities("all");
+      if (activeTab === "all") reloadCommunities();
       else setActiveTab("all");
-    } catch (err: any) {
-      setCreateError(err.message || "Failed to create community. Check if the name is already taken!");
+    } catch (err) {
+      setCreateError(errorMessage(err, "Failed to create community. Check if the name is already taken!"));
     } finally {
       setCreateLoading(false);
     }

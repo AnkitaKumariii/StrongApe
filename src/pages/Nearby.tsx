@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { UserCard } from "@/components/domain/UserCard"
@@ -6,6 +6,7 @@ import { Map, List, SlidersHorizontal, MapPin } from "lucide-react"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
+import { useLoader } from "@/lib/useLoader"
 import { Link } from "react-router-dom"
 
 interface NearbyUser {
@@ -21,8 +22,6 @@ interface NearbyUser {
 
 export function Nearby() {
   const { user, token } = useAuth();
-  const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
-  const [loading, setLoading] = useState(true);
   const [maxDistance, setMaxDistance] = useState(50);
   // What the slider shows while dragging; only committed (and fetched) on release,
   // so one drag is one request instead of ~20 against the hourly limit.
@@ -34,26 +33,12 @@ export function Nearby() {
   };
   const [showFilters, setShowFilters] = useState(false);
 
-  const fetchNearby = async () => {
-    try {
-      setLoading(true);
-      const data = await api.get<NearbyUser[]>(`/api/users/nearby?max_distance_km=${maxDistance}`);
-      setNearbyUsers(data);
-    } catch (err) {
-      console.error("Failed to fetch nearby users:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Needs a signed-in user; re-run after login.
-  useEffect(() => {
-    if (!token || !hasLocation) {
-      setLoading(false);
-      return;
-    }
-    fetchNearby();
-  }, [maxDistance, token, hasLocation]);
+  // Needs a signed-in user with a saved location; loads again after login or a new distance.
+  const { data: nearbyUsers, loading } = useLoader<NearbyUser[]>(
+    token && hasLocation ? `nearby:${maxDistance}:${token}` : null,
+    () => api.get<NearbyUser[]>(`/api/users/nearby?max_distance_km=${maxDistance}`),
+    [],
+  );
 
   return (
     <Layout>
