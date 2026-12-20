@@ -41,7 +41,7 @@ interface NearbyUser {
 }
 
 export function Messages() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   // ── Thread / sidebar state ────────────────────────────────────────────────
   const [threads, setThreads] = useState<ChatThread[]>([]);
@@ -96,11 +96,25 @@ export function Messages() {
   };
 
   // ── Thread sidebar poll (low-frequency, unread counts only) ──────────────
+  // Needs a signed-in user; re-run after login. Polling pauses while the tab is hidden.
   useEffect(() => {
+    if (!token) {
+      setLoadingThreads(false);
+      return;
+    }
     fetchThreads();
-    const id = setInterval(() => fetchThreads(undefined, true), 10_000);
-    return () => clearInterval(id);
-  }, []);
+    const id = setInterval(() => {
+      if (!document.hidden) fetchThreads(undefined, true);
+    }, 10_000);
+    const onVisible = () => {
+      if (!document.hidden) fetchThreads(undefined, true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [token]);
 
   // ── Sync last_message preview in the sidebar when new messages arrive ─────
   useEffect(() => {

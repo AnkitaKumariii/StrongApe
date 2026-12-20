@@ -136,6 +136,17 @@ async def test_checkin_and_posts_flow(client: AsyncClient):
 
     post_id = checkin_post["id"]
 
+    # Feed can be narrowed to one author and post type (used by the profile page)
+    me = (await client.get("/api/users/me", headers=headers)).json()
+    response = await client.get(
+        f"/api/posts?user_id={me['id']}&post_type=check_in", headers=headers
+    )
+    assert response.status_code == 200
+    mine = response.json()
+    assert [p["id"] for p in mine] == [post_id]
+    response = await client.get(f"/api/posts?user_id={me['id'] + 999}", headers=headers)
+    assert response.json() == []
+
     # 3. Create regular post
     post_payload = {
         "content": "Excited to reach a 30-day streak soon!",

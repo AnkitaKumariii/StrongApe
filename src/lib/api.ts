@@ -1,4 +1,7 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "";
+export const BASE_URL = import.meta.env.VITE_API_URL || "";
+
+/** Fired when the server rejects a stored token, so the app can sign the user out. */
+export const UNAUTHORIZED_EVENT = "strongape:unauthorized";
 
 export class APIError extends Error {
   status: number;
@@ -39,6 +42,11 @@ async function request<T>(
   });
 
   if (!response.ok) {
+    // An expired or revoked token: tell the app once, instead of every caller
+    // silently failing. Login and signup errors are not about a stored token.
+    if (response.status === 401 && token && !path.startsWith("/api/auth/")) {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
     let errorData;
     try {
       errorData = await response.json();

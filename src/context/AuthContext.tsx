@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { api, APIError } from "@/lib/api";
+import { api, APIError, UNAUTHORIZED_EVENT } from "@/lib/api";
 
 export interface User {
   id: number;
@@ -26,10 +26,10 @@ interface AuthContextType {
   logout: () => void;
   updateProfile: (profileData: {
     full_name?: string;
-    gym_name?: string;
+    gym_name?: string | null;
     avatar_url?: string;
-    location_lat?: number;
-    location_lon?: number;
+    location_lat?: number | null;
+    location_lon?: number | null;
     settings?: Record<string, any>;
   }) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -38,6 +38,8 @@ interface AuthContextType {
   isRegisterOpen: boolean;
   setIsRegisterOpen: (open: boolean) => void;
   googleClientId: string;
+  /** "loading" while sign-in config is fetched, "unavailable" if Google sign-in can't be offered. */
+  googleStatus: "loading" | "ready" | "unavailable";
   loginWithGoogle: (credential: string) => Promise<void>;
 }
 
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoginOpen, setIsLoginOpen] = useState(false);
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [googleClientId, setGoogleClientId] = useState<string>("");
+  const [googleStatus, setGoogleStatus] = useState<"loading" | "ready" | "unavailable">("loading");
 
   // Only a rejected token should log the user out; a slow or offline
   // backend should not.
@@ -107,13 +110,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   // Google config is only needed for sign-in, so it never blocks the page.
+  // The backend may be waking from sleep, so retry a few times before giving up.
   useEffect(() => {
-    api
-      .get<{ google_client_id: string }>("/api/auth/config")
-      .then((config) => {
-        if (config.google_client_id) setGoogleClientId(config.google_client_id);
-      })
-      .catch((error) => console.error("Failed to load Google configuration:", error));
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const delays = [2000, 5000, 10000, 20000];
+
+    const load = (attempt: number) => {
+      api
+        .get<{ google_client_id: string }>("/api/auth/config")
+        .then((config) => {
+          if (cancelled) return;
+          if (config.google_client_id) {
+            setGoogleClientId(config.google_client_id);
+            setGoogleStatus("ready");
+          } else {
+            setGoogleStatus("unavailable");
+          }
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          if (attempt < delays.length) {
+            timer = setTimeout(() => load(attempt + 1), delays[attempt]);
+          } else {
+            console.error("Failed to load sign-in configuration:", error);
+            setGoogleStatus("unavailable");
+          }
+        });
+    };
+    load(0);
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
+
+  // Any request rejected with 401 means the stored token expired or was revoked:
+  // sign out and offer the login dialog instead of failing silently.
+  useEffect(() => {
+    const onUnauthorized = () => {
+      if (!localStorage.getItem("token")) return;
+      logout();
+      setIsLoginOpen(true);
+    };
+    window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
   }, []);
 
   useEffect(() => {
@@ -185,10 +227,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = async (profileData: {
     full_name?: string;
-    gym_name?: string;
+    gym_name?: string | null;
     avatar_url?: string;
-    location_lat?: number;
-    location_lon?: number;
+    location_lat?: number | null;
+    location_lon?: number | null;
     settings?: Record<string, any>;
   }) => {
     const updatedUser = await api.patch<User>("/api/users/me/profile", profileData);
@@ -211,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isRegisterOpen,
         setIsRegisterOpen,
         googleClientId,
+        googleStatus,
         loginWithGoogle,
       }}
     >

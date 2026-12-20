@@ -220,10 +220,14 @@ export function Dashboard() {
     }
   };
 
-  // Feed is public: fetch once on mount.
+  // The feed needs a signed-in user: load it once signed in, and again after login.
   useEffect(() => {
+    if (!token) {
+      setFeedLoading(false);
+      return;
+    }
     fetchFeed();
-  }, []);
+  }, [token]);
 
   // Nearby partners need an authenticated user; skip for guests (id 0) and
   // re-run once auth resolves to a real user id.

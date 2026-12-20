@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
 import { Dashboard } from "@/pages/Dashboard"
+import { ErrorBoundary } from "@/components/ErrorBoundary"
 
 // Only the homepage (Dashboard) is in the main bundle; other pages load on demand.
 const Communities = lazy(() => import("@/pages/Communities").then((m) => ({ default: m.Communities })))
@@ -24,6 +25,7 @@ function PageFallback() {
 function App() {
   return (
     <Router>
+      <ErrorBoundary>
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/" element={<Dashboard />} />
@@ -37,6 +39,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      </ErrorBoundary>
     </Router>
   )
 }

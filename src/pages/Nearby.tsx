@@ -19,7 +19,7 @@ interface NearbyUser {
 }
 
 export function Nearby() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [maxDistance, setMaxDistance] = useState(50);
@@ -37,9 +37,14 @@ export function Nearby() {
     }
   };
 
+  // Needs a signed-in user; re-run after login.
   useEffect(() => {
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     fetchNearby();
-  }, [maxDistance]);
+  }, [maxDistance, token]);
 
   const hasLocation = user?.location_lat !== null && user?.location_lon !== null;
 

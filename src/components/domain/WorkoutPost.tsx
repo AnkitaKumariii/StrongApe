@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { motion, AnimatePresence } from "framer-motion"
 
-const BASE_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+import { BASE_URL } from "@/lib/api"
 
 interface WorkoutPostProps {
   id: number

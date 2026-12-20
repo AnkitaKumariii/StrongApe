@@ -2,8 +2,7 @@ import React, { useState } from "react"
 import { useAuth } from "@/context/AuthContext"
 import { Sidebar } from "./Sidebar"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Button } from "@/components/ui/button"
+import { EmailLoginForm, EmailRegisterForm, OrDivider } from "./AuthForms"
 import { loadGoogleScript, whenIdle } from "@/lib/loadGoogleScript"
 
 
@@ -20,8 +19,32 @@ export function Layout({ children }: LayoutProps) {
     isRegisterOpen, 
     setIsRegisterOpen,
     googleClientId,
+    googleStatus,
     loginWithGoogle
   } = useAuth();
+
+  const closeAuthDialogs = () => {
+    setIsLoginOpen(false);
+    setIsRegisterOpen(false);
+    setError("");
+  };
+  const switchToRegister = () => {
+    setError("");
+    setIsLoginOpen(false);
+    setIsRegisterOpen(true);
+  };
+  const switchToLogin = () => {
+    setError("");
+    setIsRegisterOpen(false);
+    setIsLoginOpen(true);
+  };
+
+  const googleNotice =
+    googleStatus === "loading"
+      ? "Connecting to the server… Google sign-in will appear in a moment."
+      : googleStatus === "unavailable"
+        ? "Google sign-in isn't available right now. You can use your email below."
+        : "";
 
   const [error, setError] = useState("");
   const [formLoading, setFormLoading] = useState(false);
@@ -177,7 +200,7 @@ export function Layout({ children }: LayoutProps) {
 
       {/* Global Login Dialog */}
       <Dialog open={isLoginOpen} onOpenChange={setIsLoginOpen}>
-        <DialogContent className="sm:rounded-3xl border-slate-200 dark:border-slate-800 max-w-md p-8 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+        <DialogContent className="sm:rounded-3xl border-slate-200 dark:border-slate-800 max-w-md max-h-[90dvh] overflow-y-auto p-8 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
           <DialogHeader className="text-center flex flex-col items-center">
             <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-primary">
@@ -190,7 +213,7 @@ export function Layout({ children }: LayoutProps) {
               Join 12,000+ fitness peers, track streaks, and connect.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-6 mt-6 flex flex-col items-center">
+          <div className="space-y-4 mt-4 flex flex-col items-center">
             {error && (
               <div className="p-3 text-sm font-bold text-red-600 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900 rounded-xl w-full text-center">
                 {error}
@@ -198,12 +221,15 @@ export function Layout({ children }: LayoutProps) {
             )}
             
             <div className="flex justify-center w-full min-h-[40px] py-2" id="google-login-btn">
-              {!googleClientId && (
-                <span className="text-[11px] text-slate-400 font-semibold italic dark:text-slate-500">
-                  (Configure GOOGLE_CLIENT_ID in backend/.env)
+              {!googleClientId && googleNotice && (
+                <span className="text-xs text-slate-500 font-semibold text-center dark:text-slate-400">
+                  {googleNotice}
                 </span>
               )}
             </div>
+
+            <OrDivider />
+            <EmailLoginForm onDone={closeAuthDialogs} onSwitch={switchToRegister} />
             
             <div className="text-xs text-slate-400 dark:text-slate-500 text-center leading-relaxed">
               By continuing, you agree to StrongApe's Terms of Service and Privacy Policy.
@@ -214,7 +240,7 @@ export function Layout({ children }: LayoutProps) {
  
       {/* Global Register Dialog */}
       <Dialog open={isRegisterOpen} onOpenChange={setIsRegisterOpen}>
-        <DialogContent className="sm:rounded-3xl border-slate-200 dark:border-slate-800 max-w-md p-8 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+        <DialogContent className="sm:rounded-3xl border-slate-200 dark:border-slate-800 max-w-md max-h-[90dvh] overflow-y-auto p-8 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
           <DialogHeader className="text-center flex flex-col items-center">
             <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mb-4">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-primary">
@@ -224,10 +250,10 @@ export function Layout({ children }: LayoutProps) {
             </div>
             <DialogTitle className="text-2xl font-black tracking-tight text-center">Welcome to StrongApe</DialogTitle>
             <DialogDescription className="text-slate-500 dark:text-slate-400 font-medium text-center mt-1">
-              Sign up instantly using Google to unlock all features.
+              Sign up with Google or email to unlock all features.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-6 mt-6 flex flex-col items-center">
+          <div className="space-y-4 mt-4 flex flex-col items-center">
             {error && (
               <div className="p-3 text-sm font-bold text-red-600 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900 rounded-xl w-full text-center">
                 {error}
@@ -235,12 +261,15 @@ export function Layout({ children }: LayoutProps) {
             )}
             
             <div className="flex justify-center w-full min-h-[40px] py-2" id="google-register-btn">
-              {!googleClientId && (
-                <span className="text-[11px] text-slate-400 font-semibold italic dark:text-slate-500">
-                  (Configure GOOGLE_CLIENT_ID in backend/.env)
+              {!googleClientId && googleNotice && (
+                <span className="text-xs text-slate-500 font-semibold text-center dark:text-slate-400">
+                  {googleNotice}
                 </span>
               )}
             </div>
+
+            <OrDivider />
+            <EmailRegisterForm onDone={closeAuthDialogs} onSwitch={switchToLogin} />
             
             <div className="text-xs text-slate-400 dark:text-slate-500 text-center leading-relaxed">
               By continuing, you agree to StrongApe's Terms of Service and Privacy Policy.

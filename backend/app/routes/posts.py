@@ -8,7 +8,7 @@ from app.models.user import User
 from app.core.errors import BadRequestException
 from app.core.rate_limit import limit_by_user
 from app.core.uploads import read_image_upload
-from typing import List
+from typing import Optional, List
 import os
 import uuid
 import logging
@@ -82,10 +82,14 @@ async def create_post(
 async def get_feed(
     limit: int = Query(20, ge=1, le=100),
     skip: int = Query(0, ge=0, le=10000),
+    user_id: Optional[int] = Query(None, ge=1, description="Only posts by this user"),
+    post_type: Optional[str] = Query(None, max_length=50, description="Only posts of this type"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await PostController.get_feed(db=db, user=current_user, limit=limit, skip=skip)
+    return await PostController.get_feed(
+        db=db, user=current_user, limit=limit, skip=skip, author_id=user_id, post_type=post_type
+    )
 
 @router.post("/{post_id}/like", response_model=LikeToggle)
 async def toggle_like(
