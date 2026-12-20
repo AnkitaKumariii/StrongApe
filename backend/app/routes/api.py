@@ -8,6 +8,7 @@ from app.routes.challenges import router as challenges_router
 from app.routes.chats import router as chats_router
 from app.routes.food_scanner import router as food_scanner_router
 from app.routes.workout_routines import router as workout_routines_router
+from app.routes.notifications import router as notifications_router
 
 api_router = APIRouter()
 
@@ -20,3 +21,4 @@ api_router.include_router(challenges_router, prefix="/challenges", tags=["challe
 api_router.include_router(chats_router, prefix="/chats", tags=["chats"])
 api_router.include_router(food_scanner_router, prefix="/food-scanner", tags=["food-scanner"])
 api_router.include_router(workout_routines_router, prefix="/workout-routines", tags=["workout-routines"])
+api_router.include_router(notifications_router, prefix="/notifications", tags=["notifications"])

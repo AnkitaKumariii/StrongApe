@@ -16,7 +16,7 @@ import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Trophy, Activity, Target, Flame, Dumbbell, ScanLine, Image as ImageIcon, ListChecks } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
@@ -136,6 +136,7 @@ interface Post {
   author: PostAuthor;
   likes_count: number;
   has_liked: boolean;
+  comments_count?: number;
   media_url?: string;
 }
 
@@ -165,6 +166,7 @@ function formatTimeAgo(dateStr: string) {
 
 export function Dashboard() {
   const { user, token, refreshProfile } = useAuth();
+  const navigate = useNavigate();
 
   // States
   const [posts, setPosts] = useState<Post[]>([]);
@@ -515,7 +517,8 @@ export function Dashboard() {
                         whileHover={{ backgroundColor: "rgba(241, 245, 249, 1)", color: "rgba(15, 23, 42, 1)" }}
                         whileTap={{ scale: 0.95 }}
                         type="button"
-                        className="flex items-center gap-2 px-3 py-1.5 text-slate-500 rounded-full font-medium transition-colors text-sm"
+                        className="flex items-center gap-2 px-3 py-1.5 text-slate-500 rounded-full font-medium cursor-pointer transition-colors text-sm"
+                        onClick={() => navigate("/workout-routines")}
                       >
                         <ListChecks className="w-4 h-4" />
                         Routine
@@ -551,7 +554,7 @@ export function Dashboard() {
 
           <div className="flex items-center justify-between pb-2">
             <h2 className="font-bold text-lg text-slate-900">Community Feed</h2>
-            <div onClick={fetchFeed} className="text-sm font-semibold text-primary cursor-pointer hover:underline">Refresh</div>
+            <button type="button" onClick={fetchFeed} className="text-sm font-semibold text-primary cursor-pointer hover:underline">Refresh</button>
           </div>
 
           <div>
@@ -582,7 +585,7 @@ export function Dashboard() {
                   content: post.content,
                   mediaUrl: post.media_url,
                   likes: post.likes_count,
-                  comments: 0,
+                  comments: post.comments_count ?? 0,
                   isLiked: post.has_liked,
                 }))}
                 onLikeToggle={handleLikeToggle}
@@ -706,6 +709,7 @@ export function Dashboard() {
                           distance={`${u.distance_km} km`}
                           tags={[u.gym_name || "Gym Athlete"]}
                           active={u.current_streak > 0}
+                          onMessage={() => navigate(`/messages?with=${u.id}`)}
                         />
                       </div>
                     </GlowingCard>

@@ -431,3 +431,55 @@ async def test_chats_flow(client: AsyncClient, monkeypatch):
     )
     assert response.status_code == 200
     assert pushed[-1] == (thread_id, {"type": "message_deleted", "message_id": msg_data["id"]})
+
+
+async def _login(client: AsyncClient, username: str) -> dict:
+    res = await client.post("/api/auth/login", json={"username_or_email": username, "password": "strongpassword123"})
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+@pytest.mark.asyncio
+async def test_comments_and_notifications(client: AsyncClient):
+    h1 = await _login(client, "strongape1")
+    h2 = await _login(client, "strongape2")
+
+    await client.post("/api/notifications/read-all", headers=h1)  # clear earlier tests' notifications
+    post = (await client.post("/api/posts", json={"content": "Deadlift PR today"}, headers=h1)).json()
+    pid = post["id"]
+
+    # Single post endpoint (used by shared links)
+    res = await client.get(f"/api/posts/{pid}", headers=h2)
+    assert res.status_code == 200
+    assert res.json()["comments_count"] == 0
+    assert (await client.get("/api/posts/999999", headers=h2)).status_code == 404
+
+    # User 2 comments and likes; user 1 is notified once per action
+    res = await client.post(f"/api/posts/{pid}/comments", json={"content": "  Beast mode!  "}, headers=h2)
+    assert res.status_code == 201
+    comment = res.json()
+    assert comment["content"] == "Beast mode!"
+    assert (await client.post(f"/api/posts/{pid}/comments", json={"content": "   "}, headers=h2)).status_code == 422
+    for _ in range(3):  # like, unlike, like: still one like notification
+        await client.post(f"/api/posts/{pid}/like", headers=h2)
+
+    res = await client.get(f"/api/posts/{pid}", headers=h1)
+    assert res.json()["comments_count"] == 1
+    res = await client.get(f"/api/posts/{pid}/comments", headers=h1)
+    assert [c["content"] for c in res.json()] == ["Beast mode!"]
+
+    assert (await client.get("/api/notifications/unread-count", headers=h1)).json() == {"unread": 2}
+    notes = [n for n in (await client.get("/api/notifications", headers=h1)).json() if n["post_id"] == pid]
+    assert sorted(n["type"] for n in notes) == ["comment", "like"]
+    assert all(n["actor"]["username"] == "strongape2" for n in notes)
+    # Nobody is notified about their own actions
+    assert (await client.get("/api/notifications/unread-count", headers=h2)).json() == {"unread": 0}
+
+    assert (await client.post("/api/notifications/read-all", headers=h1)).json() == {"unread": 0}
+    assert (await client.get("/api/notifications/unread-count", headers=h1)).json() == {"unread": 0}
+
+    # Only the commenter or the post's author can delete a comment
+    other = (await client.post("/api/posts", json={"content": "x"}, headers=h2)).json()
+    c2 = (await client.post(f"/api/posts/{other['id']}/comments", json={"content": "hi"}, headers=h2)).json()
+    assert (await client.delete(f"/api/posts/{other['id']}/comments/{c2['id']}", headers=h1)).status_code == 403
+    assert (await client.delete(f"/api/posts/{pid}/comments/{comment['id']}", headers=h1)).status_code == 200
+    assert (await client.get(f"/api/posts/{pid}/comments", headers=h1)).json() == []

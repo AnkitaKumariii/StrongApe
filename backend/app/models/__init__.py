@@ -4,6 +4,8 @@ from app.models.post import Post, PostLike
 from app.models.community import Community, CommunityMember
 from app.models.challenge import Challenge, UserChallenge
 from app.models.chat import ChatThread, ChatThreadParticipant, ChatMessage
+from app.models.comment import PostComment
+from app.models.notification import Notification
 
 __all__ = [
     "User",
@@ -17,4 +19,6 @@ __all__ = [
     "ChatThread",
     "ChatThreadParticipant",
     "ChatMessage",
+    "PostComment",
+    "Notification",
 ]

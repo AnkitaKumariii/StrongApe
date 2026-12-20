@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { useAuth } from "@/context/AuthContext"
 import { Sidebar } from "./Sidebar"
+import { MobileNav } from "./MobileNav"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { EmailLoginForm, EmailRegisterForm, OrDivider } from "./AuthForms"
 import { loadGoogleScript, whenIdle } from "@/lib/loadGoogleScript"
@@ -176,9 +177,9 @@ export function Layout({ children }: LayoutProps) {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans relative">
       <Sidebar />
-      <div className="flex-1 flex flex-col min-h-screen transition-all duration-300 pl-[88px]">
-        <main className="flex-1 pt-8 pb-12 px-4 lg:px-8 max-w-7xl mx-auto w-full">
-          <div className="py-8 w-full">
+      <div className="flex-1 flex flex-col min-h-screen transition-all duration-300 md:pl-[88px]">
+        <main className="flex-1 pt-4 md:pt-8 pb-24 md:pb-12 px-4 lg:px-8 max-w-7xl mx-auto w-full">
+          <div className="py-4 md:py-8 w-full">
             {user && user.id !== 0 ? (
               children
             ) : (
@@ -197,6 +198,8 @@ export function Layout({ children }: LayoutProps) {
           </div>
         </main>
       </div>
+
+      <MobileNav />
 
       {/* Global Login Dialog */}
       <Dialog open={isLoginOpen} onOpenChange={setIsLoginOpen}>
