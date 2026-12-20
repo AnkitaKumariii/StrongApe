@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Home, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Bell, Sun, Moon } from "lucide-react"
+import { Home, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Sun, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/context/AuthContext"
 import { MagneticDock, type DockItemData } from "@/components/ui/magnetic-dock"
 import { motion } from "framer-motion"
+import { NotificationsBell } from "./NotificationsBell"
 
 export function Sidebar() {
   const location = useLocation()
@@ -108,13 +109,9 @@ export function Sidebar() {
 
       <div className={cn("p-4 border-t border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col gap-2 shrink-0")}>
         <div className={cn("flex gap-2 w-full", isExpanded ? "flex-row justify-between" : "flex-col")}>
-          <button
-            className={cn("relative flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl transition-colors shrink-0", isExpanded ? "w-1/2 h-10" : "w-10 h-10")}
-            title="Notifications"
-          >
-            <Bell className="w-5 h-5" />
-            <span className="absolute top-2 right-2 w-2 h-2 bg-destructive rounded-full border-2 border-white dark:border-slate-900"></span>
-          </button>
+          <NotificationsBell
+            className={cn("flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl transition-colors shrink-0", isExpanded ? "w-1/2 h-10" : "w-10 h-10")}
+          />
           <button
             onClick={toggleTheme}
             className={cn("flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 rounded-xl transition-colors shrink-0", isExpanded ? "w-1/2 h-10" : "w-10 h-10")}

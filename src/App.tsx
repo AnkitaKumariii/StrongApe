@@ -9,6 +9,7 @@ const Nearby = lazy(() => import("@/pages/Nearby").then((m) => ({ default: m.Nea
 const Profile = lazy(() => import("@/pages/Profile").then((m) => ({ default: m.Profile })))
 const Messages = lazy(() => import("@/pages/Messages").then((m) => ({ default: m.Messages })))
 const Challenges = lazy(() => import("@/pages/Challenges").then((m) => ({ default: m.Challenges })))
+const PostPage = lazy(() => import("@/pages/PostPage").then((m) => ({ default: m.PostPage })))
 const Leaderboard = lazy(() => import("@/pages/Leaderboard").then((m) => ({ default: m.Leaderboard })))
 const FoodScanner = lazy(() => import("@/pages/FoodScanner").then((m) => ({ default: m.FoodScanner })))
 const WorkoutRoutines = lazy(() =>
@@ -36,6 +37,7 @@ function App() {
           <Route path="/messages" element={<Messages />} />
           <Route path="/leaderboard" element={<Leaderboard />} />
           <Route path="/challenges" element={<Challenges />} />
+          <Route path="/posts/:id" element={<PostPage />} />
           <Route path="/food-scanner" element={<FoodScanner />} />
           <Route path="/workout-routines" element={<WorkoutRoutines />} />
           <Route path="*" element={<Navigate to="/" replace />} />

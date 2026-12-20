@@ -34,6 +34,30 @@ class PostOut(BaseModel):
     author: UserPublic
     likes_count: int
     has_liked: bool
+    comments_count: int = 0
+
+    class Config:
+        from_attributes = True
+
+
+class CommentCreate(BaseModel):
+    content: str = Field(..., min_length=1, max_length=500)
+
+    @field_validator("content")
+    @classmethod
+    def _not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Comment can't be empty")
+        return v
+
+
+class CommentOut(BaseModel):
+    id: int
+    post_id: int
+    content: str
+    created_at: datetime
+    author: UserPublic
 
     class Config:
         from_attributes = True

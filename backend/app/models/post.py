@@ -19,6 +19,7 @@ class Post(Base):
     # Relationships
     author = relationship("User", foreign_keys=[user_id])
     likes = relationship("PostLike", back_populates="post", cascade="all, delete-orphan")
+    comments = relationship("PostComment", back_populates="post", cascade="all, delete-orphan")
 
 class PostLike(Base):
     __tablename__ = "post_likes"

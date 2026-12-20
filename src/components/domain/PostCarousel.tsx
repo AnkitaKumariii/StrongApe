@@ -117,6 +117,8 @@ export function PostCarousel({
               onLikeToggle={onLikeToggle}
               isAuthor={post.authorId === currentUserId}
               onDelete={onDeletePost}
+              authorId={post.authorId}
+              currentUserId={currentUserId}
             />
           </motion.div>
         </AnimatePresence>

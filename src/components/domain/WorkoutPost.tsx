@@ -1,10 +1,33 @@
-import { Heart, MessageCircle, Share2, MoreHorizontal, Trash2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Heart, MessageCircle, Share2, MoreHorizontal, Trash2, Link2 } from "lucide-react"
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { motion, AnimatePresence } from "framer-motion"
 
 import { BASE_URL } from "@/lib/api"
+import { postLink } from "@/lib/utils"
+import { PostComments } from "@/components/domain/PostComments"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+
+/** Share a post with the system share sheet, or copy its link. Returns what happened. */
+async function sharePost(postId: number, text: string): Promise<"shared" | "copied" | "failed"> {
+  const url = postLink(postId)
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "StrongApe", text: text.slice(0, 100), url })
+      return "shared"
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return "failed"
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    return "copied"
+  } catch {
+    return "failed"
+  }
+}
 
 interface WorkoutPostProps {
   id: number
@@ -20,6 +43,10 @@ interface WorkoutPostProps {
   index?: number
   isAuthor?: boolean
   onDelete?: (postId: number) => void
+  authorId?: number
+  currentUserId?: number
+  /** Open the comments when the post first shows (used on the single-post page). */
+  defaultShowComments?: boolean
 }
 
 export function WorkoutPost({
@@ -36,7 +63,54 @@ export function WorkoutPost({
   index = 0,
   isAuthor = false,
   onDelete,
+  authorId,
+  currentUserId,
+  defaultShowComments = false,
 }: WorkoutPostProps) {
+  const [showComments, setShowComments] = useState(defaultShowComments)
+  const [commentCount, setCommentCount] = useState(comments)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [notice, setNotice] = useState("")
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // Close the menu on an outside click or Escape.
+  useEffect(() => {
+    if (!menuOpen) return
+    const onDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false)
+    }
+    document.addEventListener("mousedown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("mousedown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [menuOpen])
+
+  const flash = (message: string) => {
+    setNotice(message)
+    setTimeout(() => setNotice(""), 2500)
+  }
+
+  const handleShare = async () => {
+    const result = await sharePost(id, content)
+    if (result === "copied") flash("Link copied")
+  }
+
+  const copyLink = async () => {
+    setMenuOpen(false)
+    try {
+      await navigator.clipboard.writeText(postLink(id))
+      flash("Link copied")
+    } catch {
+      flash("Couldn't copy the link")
+    }
+  }
+
   const fullMediaUrl = mediaUrl
     ? (mediaUrl.startsWith("http") ? mediaUrl : `${BASE_URL}${mediaUrl}`)
     : undefined;
@@ -57,20 +131,47 @@ export function WorkoutPost({
           <div className="font-bold text-slate-900 text-sm truncate group-hover:text-primary transition-colors">{author}</div>
           <div className="text-xs text-slate-500 font-medium">{timeAgo}</div>
         </div>
-        {isAuthor && onDelete ? (
+        <div className="relative" ref={menuRef}>
           <Button
-            onClick={() => onDelete(id)}
             variant="ghost"
             size="icon"
-            className="text-red-400 hover:text-red-600 hover:bg-red-50 h-8 w-8 rounded-full cursor-pointer transition-colors"
+            className="text-slate-400 h-8 w-8 rounded-full"
+            aria-label="Post options"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
           >
-            <Trash2 className="w-4 h-4" />
-          </Button>
-        ) : (
-          <Button variant="ghost" size="icon" className="text-slate-400 h-8 w-8 rounded-full">
             <MoreHorizontal className="w-4 h-4" />
           </Button>
-        )}
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-9 z-20 w-44 rounded-xl border border-slate-200 bg-white shadow-lg py-1 text-sm"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={copyLink}
+                className="w-full flex items-center gap-2 px-3 py-2 text-slate-700 hover:bg-slate-50"
+              >
+                <Link2 className="w-4 h-4" /> Copy link
+              </button>
+              {isAuthor && onDelete && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    setConfirmDelete(true)
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 className="w-4 h-4" /> Delete post
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </CardHeader>
 
       <CardContent className="p-4 pt-2">
@@ -119,23 +220,49 @@ export function WorkoutPost({
         </motion.button>
 
         <motion.button 
+          type="button"
           whileHover={{ backgroundColor: "rgba(241, 245, 249, 1)" }}
           whileTap={{ scale: 0.95 }}
-          className="flex-1 flex items-center justify-center rounded-full h-9 gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+          onClick={() => setShowComments((v) => !v)}
+          aria-expanded={showComments}
+          aria-label={`Comments (${commentCount})`}
+          className={`flex-1 flex items-center justify-center rounded-full h-9 gap-2 text-xs font-semibold transition-colors cursor-pointer ${showComments ? "text-slate-900 bg-slate-100" : "text-slate-500 hover:text-slate-900"}`}
         >
           <MessageCircle className="w-4 h-4" />
-          {comments}
+          {commentCount}
         </motion.button>
 
         <motion.button 
+          type="button"
           whileHover={{ backgroundColor: "rgba(241, 245, 249, 1)" }}
           whileTap={{ scale: 0.95 }}
+          onClick={handleShare}
           className="flex-1 flex items-center justify-center rounded-full h-9 gap-2 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
         >
           <Share2 className="w-4 h-4" />
-          Share
+          {notice || "Share"}
         </motion.button>
       </CardFooter>
+
+      {showComments && (
+        <PostComments
+          postId={id}
+          currentUserId={currentUserId}
+          postAuthorId={authorId}
+          onCountChange={setCommentCount}
+        />
+      )}
+
+      {isAuthor && onDelete && (
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="Delete this post?"
+          description="It will be removed for everyone, along with its likes and comments."
+          confirmLabel="Delete post"
+          onConfirm={() => onDelete(id)}
+        />
+      )}
     </Card>
     </motion.div>
   )

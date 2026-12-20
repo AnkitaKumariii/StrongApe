@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from app.models.challenge import Challenge, UserChallenge
 from app.models.checkin import CheckIn
 from app.services.xp import award_xp
+from app.services.notification import NotificationService
 from app.models.user import User
 from app.models.post import Post
 from app.schemas.challenge import ChallengeCreate
@@ -217,6 +218,10 @@ class ChallengeService:
             return False
 
         await award_xp(db, user_id, challenge.xp_reward)
+        await NotificationService.notify(
+            db, user_id=user_id, type="challenge_completed",
+            text=f"You completed {challenge.title} and earned {challenge.xp_reward} XP!",
+        )
         db.add(Post(
             user_id=user_id,
             content=f"🏆 Completed the challenge: {challenge.title}! Earned a badge and +{challenge.xp_reward} XP!",

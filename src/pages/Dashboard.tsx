@@ -136,6 +136,7 @@ interface Post {
   author: PostAuthor;
   likes_count: number;
   has_liked: boolean;
+  comments_count?: number;
   media_url?: string;
 }
 
@@ -582,7 +583,7 @@ export function Dashboard() {
                   content: post.content,
                   mediaUrl: post.media_url,
                   likes: post.likes_count,
-                  comments: 0,
+                  comments: post.comments_count ?? 0,
                   isLiked: post.has_liked,
                 }))}
                 onLikeToggle={handleLikeToggle}

@@ -20,7 +20,8 @@ class PostController:
             created_at=db_post.created_at,
             author=db_post.author,
             likes_count=0,
-            has_liked=False
+            has_liked=False,
+            comments_count=0,
         )
 
     @staticmethod
@@ -37,6 +38,10 @@ class PostController:
             author_id=author_id, post_type=post_type,
         )
         return [PostOut(**p) for p in posts_data]
+
+    @staticmethod
+    async def get_post(db: AsyncSession, user: User, post_id: int) -> PostOut:
+        return PostOut(**await PostService.get_post(db=db, post_id=post_id, current_user_id=user.id))
 
     @staticmethod
     async def toggle_like(db: AsyncSession, user: User, post_id: int) -> LikeToggle:

@@ -3,7 +3,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.routes.deps import get_current_user
 from app.controllers.post import PostController
-from app.schemas.post import PostCreate, PostOut, LikeToggle
+from app.schemas.post import CommentCreate, CommentOut, PostCreate, PostOut, LikeToggle
+from app.services.post import PostService
 from app.models.user import User
 from app.core.errors import BadRequestException
 from app.core.rate_limit import limit_by_user
@@ -90,6 +91,42 @@ async def get_feed(
     return await PostController.get_feed(
         db=db, user=current_user, limit=limit, skip=skip, author_id=user_id, post_type=post_type
     )
+
+@router.get("/{post_id}", response_model=PostOut)
+async def get_post(
+    post_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return await PostController.get_post(db=db, user=current_user, post_id=post_id)
+
+@router.get("/{post_id}/comments", response_model=List[CommentOut])
+async def list_comments(
+    post_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return await PostService.list_comments(db=db, post_id=post_id)
+
+@router.post("/{post_id}/comments", response_model=CommentOut, status_code=201,
+             dependencies=[limit_by_user("comment", 60, 3600)])
+async def add_comment(
+    post_id: int,
+    comment_in: CommentCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return await PostService.add_comment(db=db, post_id=post_id, user_id=current_user.id, content=comment_in.content)
+
+@router.delete("/{post_id}/comments/{comment_id}")
+async def delete_comment(
+    post_id: int,
+    comment_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    await PostService.delete_comment(db=db, post_id=post_id, comment_id=comment_id, user_id=current_user.id)
+    return {"success": True}
 
 @router.post("/{post_id}/like", response_model=LikeToggle)
 async def toggle_like(
