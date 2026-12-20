@@ -71,17 +71,15 @@ register_error_handlers(app)
 
 @app.on_event("startup")
 async def on_startup():
-    # Redis degrades gracefully in local dev, but is mandatory in production
+    # Redis is optional: presence and rate limits fall back to in-process memory.
     try:
         await presence_store.init_redis()
     except Exception as exc:
-        logger.error(
-            "Redis initialization failed. Check REDIS_URL in backend/.env — "
-            "start Redis with `docker-compose up -d` if needed. Real-time presence disabled. Error: %s",
-            exc
+        logger.warning(
+            "Redis unavailable (%s). Online status and rate limits are kept in memory. "
+            "Check REDIS_URL if you expected Redis.",
+            type(exc).__name__,
         )
-        if settings.is_production:
-            raise exc
 
     # Database is required; crash startup if it fails
     try:

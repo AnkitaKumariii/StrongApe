@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = Field(default="")
     GEMINI_MODEL: str = Field(default="gemini-2.5-flash")
     GEMINI_FALLBACK_MODELS: str = Field(
-        default="gemini-2.5-flash-lite,gemini-1.5-flash"
+        default="gemini-2.5-flash-lite"
     )
 
     # Supabase Storage configuration for sharing media
@@ -98,8 +98,22 @@ class Settings(BaseSettings):
             self.JWT_SECRET_KEY = secrets.token_hex(32)
         if self.JWT_ALGORITHM not in ("HS256", "HS384", "HS512"):
             raise ValueError("JWT_ALGORITHM must be one of HS256, HS384, HS512")
-        if self.is_production and "*" in self.cors_origins_list:
-            raise ValueError("CORS_ORIGINS must list explicit origins in production, not '*'")
+        if self.is_production:
+            if "*" in self.cors_origins_list:
+                raise ValueError("CORS_ORIGINS must list explicit origins in production, not '*'")
+            if "CORS_ORIGINS" not in self.model_fields_set:
+                # The default only allows localhost, so the deployed frontend would be
+                # blocked by CORS and the backend would look unreachable.
+                raise ValueError(
+                    "CORS_ORIGINS must be set in production to your frontend address(es), "
+                    "for example https://your-app.vercel.app (comma-separated)."
+                )
+            if "DATABASE_URL" not in self.model_fields_set:
+                # The SQLite default lives on the server's disk, which many hosts wipe on
+                # every deploy, so all data would be lost.
+                raise ValueError(
+                    "DATABASE_URL must be set in production (a PostgreSQL connection URL)."
+                )
         return self
 
 settings = Settings()

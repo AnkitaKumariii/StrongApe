@@ -36,9 +36,13 @@ async def upload_image(
         bucket = "uploads"
         upload_url = f"{settings.SUPABASE_URL}/storage/v1/object/{bucket}/{unique_filename}"
         headers = {
-            "Authorization": f"Bearer {settings.SUPABASE_KEY}",
+            "apikey": settings.SUPABASE_KEY,
             "Content-Type": mime,
         }
+        # Legacy service_role keys are JWTs and also go in Authorization. The newer
+        # sb_secret_ keys are not JWTs and must only be sent as apikey.
+        if not settings.SUPABASE_KEY.startswith("sb_"):
+            headers["Authorization"] = f"Bearer {settings.SUPABASE_KEY}"
         try:
             async with httpx.AsyncClient() as client:
                 resp = await client.post(upload_url, headers=headers, content=content, timeout=20.0)

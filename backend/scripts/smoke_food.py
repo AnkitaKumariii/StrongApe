@@ -12,10 +12,10 @@ async def test_backend():
         
         # Test food scanner
         # create a dummy image
-        with open("dummy.jpg", "wb") as f:
+        with open("/tmp/strongape-dummy.jpg", "wb") as f:
             f.write(b"dummy image content")
         
-        with open("dummy.jpg", "rb") as f:
+        with open("/tmp/strongape-dummy.jpg", "rb") as f:
             files = {"image": ("dummy.jpg", f, "image/jpeg")}
             res = await client.post(f"{base_url}/api/food-scanner", files=files, headers=headers)
             print("food-scanner:", res.status_code, res.json())
