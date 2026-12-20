@@ -42,7 +42,14 @@ async def send_message(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await ChatController.send_message(db=db, user=current_user, thread_id=thread_id, message_in=message_in)
+    message = await ChatController.send_message(db=db, user=current_user, thread_id=thread_id, message_in=message_in)
+    # Deliver live to anyone with the thread open, same as a message sent over the socket.
+    from app.routes.ws_chats import manager
+    await manager.broadcast(
+        thread_id,
+        {"type": "message", "data": message.model_dump(mode="json")},
+    )
+    return message
 
 @router.delete("/threads/{thread_id}/messages/{message_id}", status_code=status.HTTP_200_OK)
 async def delete_message(
@@ -51,7 +58,11 @@ async def delete_message(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await ChatController.delete_message(db=db, user=current_user, thread_id=thread_id, message_id=message_id)
+    result = await ChatController.delete_message(db=db, user=current_user, thread_id=thread_id, message_id=message_id)
+    # Remove it from the other participant's open chat too.
+    from app.routes.ws_chats import manager
+    await manager.broadcast(thread_id, {"type": "message_deleted", "message_id": message_id})
+    return result
 
 @router.delete("/threads/{thread_id}", status_code=status.HTTP_200_OK)
 async def delete_thread(

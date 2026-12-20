@@ -20,6 +20,12 @@ import time
 from typing import Dict, List
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
+
+try:  # Starlette >= 1.0 raises this when receiving on a socket that already closed
+    from starlette.websockets import WebSocketDisconnected
+except ImportError:  # pragma: no cover - older Starlette
+    class WebSocketDisconnected(Exception):  # type: ignore[no-redef]
+        pass
 from sqlalchemy.future import select
 
 from app.core.config import settings
@@ -38,6 +44,8 @@ ws_router = APIRouter()
 WS_SUBPROTOCOL = "strongape.v1"
 _AUTH_PREFIX = "auth."
 MAX_FRAME_CHARS = 8 * 1024          # client frames are small JSON objects
+MAX_MESSAGE_CHARS = 2000            # same limit as ChatMessageCreate.content
+MAX_CLIENT_ID_CHARS = 64
 MAX_CONNECTIONS_PER_USER = 10
 MSG_RATE_LIMIT = 20                 # chat messages ...
 MSG_RATE_WINDOW = 10.0              # ... per this many seconds, per connection
@@ -182,15 +190,16 @@ async def websocket_chat(
     Real-time WebSocket endpoint for a specific chat thread.
 
     Protocol (client → server):
-      { "type": "message", "content": "<text>" }
+      { "type": "message", "content": "<text>", "client_id": "<optional, echoed back>" }
       { "type": "ping" }
       { "type": "presence_check", "user_id": <int> }
 
     Protocol (server → client):
-      { "type": "message", "data": { ...ChatMessageOut } }
+      { "type": "message", "data": { ...ChatMessageOut }, "client_id": "<sender's id, if given>" }
+      { "type": "message_deleted", "message_id": <int> }
       { "type": "pong" }
       { "type": "presence", "user_id": <int>, "online": <bool> }
-      { "type": "error", "detail": "<reason>" }
+      { "type": "error", "detail": "<reason>", "client_id": "<if the error is about a message>" }
     """
     # 1. Check origin and authenticate (closing before accept rejects the handshake)
     if not _origin_allowed(websocket):
@@ -274,12 +283,26 @@ async def websocket_chat(
             if msg_type == "message":
                 content = data.get("content")
                 content = content.strip() if isinstance(content, str) else ""
+                client_id = data.get("client_id")
+                if not isinstance(client_id, str) or len(client_id) > MAX_CLIENT_ID_CHARS:
+                    client_id = None
+
+                async def send_error(detail: str) -> None:
+                    frame = {"type": "error", "detail": detail}
+                    if client_id:
+                        frame["client_id"] = client_id
+                    await websocket.send_json(frame)
+
                 if not content:
+                    await send_error("Message is empty")
+                    continue
+                if len(content) > MAX_MESSAGE_CHARS:
+                    await send_error(f"Message is too long (max {MAX_MESSAGE_CHARS} characters)")
                     continue
                 now = time.monotonic()
                 sent_times = [t for t in sent_times if now - t < MSG_RATE_WINDOW]
                 if len(sent_times) >= MSG_RATE_LIMIT:
-                    await websocket.send_json({"type": "error", "detail": "You are sending messages too fast"})
+                    await send_error("You are sending messages too fast")
                     continue
                 sent_times.append(now)
                 try:
@@ -291,13 +314,13 @@ async def websocket_chat(
                             obj_in=ChatMessageCreate(content=content),
                         )
                         out = ChatMessageOut.model_validate(db_msg)
-                    await manager.broadcast(
-                        thread_id,
-                        {"type": "message", "data": out.model_dump(mode="json")},
-                    )
+                    payload = {"type": "message", "data": out.model_dump(mode="json")}
+                    if client_id:
+                        payload["client_id"] = client_id
+                    await manager.broadcast(thread_id, payload)
                 except Exception as exc:
-                    logger.error("WS send_message error: %s", exc)
-                    await websocket.send_json({"type": "error", "detail": "Failed to send message"})
+                    logger.error("WS send_message error: %s", type(exc).__name__)
+                    await send_error("Failed to send message")
 
             elif msg_type == "ping":
                 await websocket.send_json({"type": "pong"})
@@ -348,7 +371,7 @@ async def websocket_chat(
                     "online": online,
                 })
 
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, WebSocketDisconnected):
         pass
     except Exception:
         logger.exception("WS handler error user=%s thread=%s", user_id, thread_id)

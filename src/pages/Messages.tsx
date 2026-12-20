@@ -8,7 +8,7 @@ import { MessageSquare, Send, Plus, ArrowLeft, CheckCheck, Trash2, Search, X, Wi
 import { motion, AnimatePresence } from "framer-motion"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
-import { useChat } from "@/lib/useChat"
+import { useChat, MAX_MESSAGE_LENGTH } from "@/lib/useChat"
 import type { Message } from "@/lib/useChat"
 
 interface Participant {
@@ -71,9 +71,8 @@ export function Messages() {
     : null;
   activeRecipientIdRef.current = activeRecipientId_pre;
 
-  const { messages, setMessages, loadingMessages, wsStatus, recipientOnline, sendMessage } = useChat(
+  const { messages, setMessages, loadingMessages, wsStatus, recipientOnline, sendMessage, retryMessage, reconnect } = useChat(
     activeThreadId,
-    user?.id,
     activeRecipientId_pre ?? null
   );
 
@@ -243,6 +242,13 @@ export function Messages() {
         <Loader2 className="w-3 h-3 text-amber-500 animate-spin" />
         <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">Reconnecting</span>
       </div>
+    );
+  } else if (wsStatus === "failed") {
+    wsIndicator = (
+      <button type="button" onClick={reconnect} className="flex items-center gap-1.5 group" title="Reconnect">
+        <WifiOff className="w-3 h-3 text-rose-500" />
+        <span className="text-[10px] font-bold text-rose-500 uppercase tracking-wider group-hover:underline">Offline · retry</span>
+      </button>
     );
   } else if (wsStatus === "connected") {
     if (recipientOnline) {
@@ -546,10 +552,7 @@ export function Messages() {
                           {/* Retry button for failed messages */}
                           {isOutgoing && m.failed && (
                             <button
-                              onClick={() => {
-                                setMessages(prev => prev.filter(x => x.optimisticId !== m.optimisticId));
-                                sendMessage(m.content, user!.id);
-                              }}
+                              onClick={() => retryMessage(m)}
                               className="mr-2 p-1 text-rose-400 hover:text-rose-600 rounded-full self-center"
                               title="Retry"
                             >
@@ -568,7 +571,13 @@ export function Messages() {
                               {m.failed ? (
                                 <>
                                   <AlertCircle className="w-3 h-3 text-rose-400" />
-                                  <span className="text-[10px] font-bold text-rose-400">Failed · tap to retry</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => retryMessage(m)}
+                                    className="text-[10px] font-bold text-rose-400 hover:underline text-left"
+                                  >
+                                    {m.error ? `${m.error} · tap to retry` : "Failed · tap to retry"}
+                                  </button>
                                 </>
                               ) : (
                                 <>
@@ -600,6 +609,8 @@ export function Messages() {
                 >
                   <Input
                     placeholder="Type a message..."
+                    aria-label="Message"
+                    maxLength={MAX_MESSAGE_LENGTH}
                     value={newMessageText}
                     onChange={(e) => setNewMessageText(e.target.value)}
                     className="flex-1 rounded-2xl h-12 border-none bg-transparent focus-visible:ring-0 text-sm font-semibold px-4 shadow-none"

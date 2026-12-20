@@ -322,7 +322,16 @@ async def test_challenges_flow(client: AsyncClient):
 
 # Test Chats & Messaging Flow
 @pytest.mark.asyncio
-async def test_chats_flow(client: AsyncClient):
+async def test_chats_flow(client: AsyncClient, monkeypatch):
+    # Record what REST handlers push to open chat sockets.
+    from app.routes.ws_chats import manager
+    pushed: list = []
+
+    async def fake_broadcast(thread_id, payload):
+        pushed.append((thread_id, payload))
+
+    monkeypatch.setattr(manager, "broadcast", fake_broadcast)
+
     # Login User 1
     login1 = await client.post("/api/auth/login", json={"username_or_email": "strongape1", "password": "strongpassword123"})
     token1 = login1.json()["access_token"]
@@ -348,6 +357,8 @@ async def test_chats_flow(client: AsyncClient):
     msg_data = response.json()
     assert msg_data["content"] == msg_payload["content"]
     assert msg_data["is_read"] is False
+    # Sent over REST, it is still delivered live to the thread
+    assert pushed[-1] == (thread_id, {"type": "message", "data": msg_data})
 
     # 3. Retrieve chat threads for User 2 (unread_count should be 1, last_message preview should match)
     response = await client.get("/api/chats/threads", headers=headers2)
@@ -369,3 +380,10 @@ async def test_chats_flow(client: AsyncClient):
     response = await client.get("/api/chats/threads", headers=headers2)
     t = next((thread for thread in response.json() if thread["id"] == thread_id))
     assert t["unread_count"] == 0
+
+    # Deleting a message tells the other participant's open chat to drop it
+    response = await client.delete(
+        f"/api/chats/threads/{thread_id}/messages/{msg_data['id']}", headers=headers1
+    )
+    assert response.status_code == 200
+    assert pushed[-1] == (thread_id, {"type": "message_deleted", "message_id": msg_data["id"]})
