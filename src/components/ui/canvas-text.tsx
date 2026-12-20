@@ -1,6 +1,7 @@
 "use client";
 import { cn } from "@/lib/utils";
 import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useIsVisible, usePrefersReducedMotion } from "@/lib/motion";
 
 interface CanvasTextProps {
   text: string;
@@ -40,6 +41,8 @@ export function CanvasText({
   const textRef = useRef<HTMLSpanElement>(null);
   const bgRef = useRef<HTMLSpanElement>(null);
   const animationRef = useRef<number>(0);
+  const visible = useIsVisible(textRef);
+  const reduced = usePrefersReducedMotion();
   const startTimeRef = useRef<number>(0);
   const [bgColor, setBgColor] = useState("#0a0a0a");
   const [resolvedColors, setResolvedColors] = useState<string[]>([]);
@@ -161,7 +164,8 @@ export function CanvasText({
         ctx.stroke();
       }
 
-      animationRef.current = requestAnimationFrame(animate);
+      // Animate only while visible; with reduced motion, keep the first frame.
+      if (visible && !reduced) animationRef.current = requestAnimationFrame(animate);
     };
 
     animationRef.current = requestAnimationFrame(animate);
@@ -179,6 +183,8 @@ export function CanvasText({
     lineGap,
     curveIntensity,
     dimensions,
+    visible,
+    reduced,
   ]);
 
   return (

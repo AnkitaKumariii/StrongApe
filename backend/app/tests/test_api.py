@@ -483,3 +483,41 @@ async def test_comments_and_notifications(client: AsyncClient):
     assert (await client.delete(f"/api/posts/{other['id']}/comments/{c2['id']}", headers=h1)).status_code == 403
     assert (await client.delete(f"/api/posts/{pid}/comments/{comment['id']}", headers=h1)).status_code == 200
     assert (await client.get(f"/api/posts/{pid}/comments", headers=h1)).json() == []
+
+
+@pytest.mark.asyncio
+async def test_feed_counts_and_chat_paging(client: AsyncClient):
+    h1 = await _login(client, "strongape1")
+    h2 = await _login(client, "strongape2")
+    user2_id = (await client.get("/api/users/me", headers=h2)).json()["id"]
+
+    # Like counts come from the database, per post and per viewer.
+    post = (await client.post("/api/posts", json={"content": "Counting likes"}, headers=h1)).json()
+    await client.post(f"/api/posts/{post['id']}/like", headers=h2)
+    feed1 = (await client.get("/api/posts", headers=h1)).json()
+    feed2 = (await client.get("/api/posts", headers=h2)).json()
+    p1 = next(p for p in feed1 if p["id"] == post["id"])
+    p2 = next(p for p in feed2 if p["id"] == post["id"])
+    assert (p1["likes_count"], p1["has_liked"]) == (1, False)
+    assert (p2["likes_count"], p2["has_liked"]) == (1, True)
+
+    # Chat history pages from the newest message backwards.
+    thread_id = (await client.post(f"/api/chats/threads?recipient_id={user2_id}", headers=h1)).json()["id"]
+    for i in range(5):
+        await client.post(f"/api/chats/threads/{thread_id}/messages", json={"content": f"m{i}"}, headers=h1)
+    newest = (await client.get(f"/api/chats/threads/{thread_id}/messages?limit=2", headers=h2)).json()
+    assert [m["content"] for m in newest] == ["m3", "m4"]
+    older = (await client.get(
+        f"/api/chats/threads/{thread_id}/messages?limit=10&before_id={newest[0]['id']}", headers=h2
+    )).json()
+    assert [m["content"] for m in older][-3:] == ["m0", "m1", "m2"]
+    # Opening the thread marked all of them read, not only the page shown.
+    threads = (await client.get("/api/chats/threads", headers=h2)).json()
+    t = next(t for t in threads if t["id"] == thread_id)
+    assert t["unread_count"] == 0 and t["last_message"]["content"] == "m4"
+
+    # Communities list is paged.
+    for i in range(3):
+        await client.post("/api/communities", json={"name": f"Paging club {i}", "description": "A paging test club", "category": "General"}, headers=h1)
+    page = (await client.get("/api/communities?limit=2", headers=h1)).json()
+    assert len(page) == 2 and all(c["is_admin"] and c["member_count"] == 1 for c in page)

@@ -1,13 +1,11 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, lazy } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { ShuffleHero } from "@/components/ui/shuffle-hero"
 import { Layout } from "@/components/layout/Layout"
 import { XPProgress } from "@/components/domain/XPProgress"
 import { UserCard } from "@/components/domain/UserCard"
-import { ApeGallery } from "@/components/domain/ApeGallery"
-import { WorkoutGallery } from "@/components/domain/WorkoutGallery"
 import { WorkoutPost } from "@/components/domain/WorkoutPost"
-import { FitnessProfileSetup } from "@/components/domain/FitnessProfileSetup"
+import { LazySection } from "@/components/ui/lazy-section"
 import { PostCarousel } from "@/components/domain/PostCarousel"
 import { EncryptedText } from "@/components/ui/encrypted-text"
 import { Meteors } from "@/components/ui/meteors"
@@ -21,6 +19,13 @@ import { Trophy, Activity, Target, Flame, Dumbbell, ScanLine, Image as ImageIcon
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
 import { localDateISO } from "@/lib/utils"
+
+// Below-the-fold sections (and gsap, which they use) load only when scrolled near.
+const ApeGallery = lazy(() => import("@/components/domain/ApeGallery").then((m) => ({ default: m.ApeGallery })))
+const WorkoutGallery = lazy(() => import("@/components/domain/WorkoutGallery").then((m) => ({ default: m.WorkoutGallery })))
+const FitnessProfileSetup = lazy(() =>
+  import("@/components/domain/FitnessProfileSetup").then((m) => ({ default: m.FitnessProfileSetup })),
+)
 
 function PostSkeleton() {
   return (
@@ -388,7 +393,9 @@ export function Dashboard() {
         onLogWorkoutClick={() => { setLogError(""); setIsLogWorkoutOpen(true); }} 
       />
 
-      <FitnessProfileSetup />
+      <LazySection minHeight={600}>
+        <FitnessProfileSetup />
+      </LazySection>
 
       {/* Features Quick Links */}
       <div className="bg-white rounded-3xl p-8 mb-12 shadow-lg border border-slate-200">
@@ -403,10 +410,14 @@ export function Dashboard() {
 
         <div className="grid md:grid-cols-2 gap-4">
           {/* Workout Routines Preview */}
-          <WorkoutGallery />
+          <LazySection minHeight={320}>
+            <WorkoutGallery />
+          </LazySection>
 
           {/* Food Scanner Preview */}
-          <ApeGallery />
+          <LazySection minHeight={320}>
+            <ApeGallery />
+          </LazySection>
         </div>
       </div>
 

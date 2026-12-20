@@ -6,7 +6,7 @@ from app.controllers.chat import ChatController
 from app.schemas.chat import ChatThreadOut, ChatMessageOut, ChatMessageCreate
 from app.models.user import User
 from app.core.rate_limit import limit_by_user
-from typing import List
+from typing import List, Optional
 
 router = APIRouter()
 
@@ -29,10 +29,14 @@ async def create_thread(
 @router.get("/threads/{thread_id}/messages", response_model=List[ChatMessageOut])
 async def get_messages(
     thread_id: int,
+    limit: int = Query(200, ge=1, le=500),
+    before_id: Optional[int] = Query(None, ge=1, description="Only messages older than this id"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await ChatController.get_messages(db=db, user=current_user, thread_id=thread_id)
+    return await ChatController.get_messages(
+        db=db, user=current_user, thread_id=thread_id, limit=limit, before_id=before_id
+    )
 
 @router.post("/threads/{thread_id}/messages", response_model=ChatMessageOut, status_code=status.HTTP_201_CREATED,
              dependencies=[limit_by_user("chat_send", 120, 60)])

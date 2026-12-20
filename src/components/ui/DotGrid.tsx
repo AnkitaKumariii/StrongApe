@@ -2,6 +2,7 @@
 import React, { useRef, useEffect, useCallback, useMemo } from 'react';
 import { gsap } from 'gsap';
 import './DotGrid.css';
+import { useIsVisible, usePrefersReducedMotion } from '@/lib/motion';
 
 const throttle = (func: (...args: any[]) => void, limit: number) => {
   let lastCall = 0;
@@ -65,6 +66,8 @@ const DotGrid: React.FC<DotGridProps> = ({
 }) => {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const visible = useIsVisible(wrapperRef);
+  const reduced = usePrefersReducedMotion();
   const dotsRef = useRef<Dot[]>([]);
   const pointerRef = useRef({
     x: 0,
@@ -166,12 +169,14 @@ const DotGrid: React.FC<DotGridProps> = ({
         ctx.restore();
       }
 
-      rafId = requestAnimationFrame(draw);
+      // Keep animating only while visible; with reduced motion, draw one still frame.
+      if (animate) rafId = requestAnimationFrame(draw);
     };
 
+    const animate = visible && !reduced;
     draw();
     return () => cancelAnimationFrame(rafId);
-  }, [proximity, baseColor, activeRgb, baseRgb, circlePath]);
+  }, [proximity, baseColor, activeRgb, baseRgb, circlePath, visible, reduced]);
 
   useEffect(() => {
     buildGrid();
@@ -189,6 +194,8 @@ const DotGrid: React.FC<DotGridProps> = ({
   }, [buildGrid]);
 
   useEffect(() => {
+    // Off screen or with reduced motion, don't react to the mouse at all.
+    if (!visible || reduced) return;
     const onMove = (e: MouseEvent) => {
       const now = performance.now();
       const pr = pointerRef.current;
@@ -280,7 +287,7 @@ const DotGrid: React.FC<DotGridProps> = ({
       window.removeEventListener('mousemove', throttledMove as any);
       window.removeEventListener('click', onClick as any);
     };
-  }, [maxSpeed, speedTrigger, proximity, resistance, returnDuration, shockRadius, shockStrength]);
+  }, [maxSpeed, speedTrigger, proximity, resistance, returnDuration, shockRadius, shockStrength, visible, reduced]);
 
   return (
     <section className={`dot-grid ${className}`} style={style}>

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react"
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
+import { MotionConfig } from "framer-motion"
 import { Dashboard } from "@/pages/Dashboard"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 
@@ -26,6 +27,8 @@ function PageFallback() {
 
 function App() {
   return (
+    // reducedMotion="user": framer-motion skips movement when the system asks for less motion.
+    <MotionConfig reducedMotion="user">
     <Router>
       <ErrorBoundary>
       <Suspense fallback={<PageFallback />}>
@@ -45,6 +48,7 @@ function App() {
       </Suspense>
       </ErrorBoundary>
     </Router>
+    </MotionConfig>
   )
 }
 

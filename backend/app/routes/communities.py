@@ -20,17 +20,23 @@ async def create_community(
 @router.get("", response_model=List[CommunityOut])
 async def list_communities(
     category: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    skip: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await CommunityController.list_communities(db=db, user=current_user, category=category)
+    return await CommunityController.list_communities(
+        db=db, user=current_user, category=category, limit=limit, skip=skip
+    )
 
 @router.get("/joined", response_model=List[CommunityOut])
 async def list_joined_communities(
+    limit: int = Query(100, ge=1, le=100),
+    skip: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await CommunityController.list_joined_communities(db=db, user=current_user)
+    return await CommunityController.list_joined_communities(db=db, user=current_user, limit=limit, skip=skip)
 
 @router.patch("/{community_id}", response_model=CommunityOut)
 async def update_community(

@@ -1,9 +1,10 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, ForeignKey
+from sqlalchemy import Index, Column, Integer, String, Date, DateTime, ForeignKey
 from sqlalchemy.sql import func
 from app.core.database import Base
 
 class CheckIn(Base):
     __tablename__ = "checkins"
+    __table_args__ = (Index("ix_checkins_user_created", "user_id", "created_at"),)
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)

@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { EncryptedText } from "./encrypted-text";
 import { Button } from "@/components/ui/button";
+import { useIsVisible, usePrefersReducedMotion } from "@/lib/motion";
 
 export const ShuffleHero = ({ username, isGuest, onLogWorkoutClick }: { username?: string; isGuest?: boolean; onLogWorkoutClick?: () => void }) => {
   return (
@@ -139,21 +140,20 @@ const generateSquares = () => {
 };
 
 const ShuffleGrid = () => {
-  const timeoutRef = useRef<any>(null);
-  const [squares, setSquares] = useState(generateSquares());
+  const gridRef = useRef<HTMLDivElement>(null)
+  const [squares, setSquares] = useState(generateSquares)
+  const visible = useIsVisible(gridRef)
+  const reduced = usePrefersReducedMotion()
 
+  // Reshuffle every 3 s, but only while on screen, the tab is open and motion is welcome.
   useEffect(() => {
-    shuffleSquares();
-    return () => clearTimeout(timeoutRef.current);
-  }, []);
-
-  const shuffleSquares = () => {
-    setSquares(generateSquares());
-    timeoutRef.current = setTimeout(shuffleSquares, 3000);
-  };
+    if (!visible || reduced) return
+    const id = setInterval(() => setSquares(generateSquares()), 3000)
+    return () => clearInterval(id)
+  }, [visible, reduced])
 
   return (
-    <div className="grid grid-cols-4 grid-rows-3 h-[300px] md:h-[400px] gap-2">
+    <div ref={gridRef} className="grid grid-cols-4 grid-rows-3 h-[300px] md:h-[400px] gap-2">
       {squares.map((sq) => sq)}
     </div>
   );

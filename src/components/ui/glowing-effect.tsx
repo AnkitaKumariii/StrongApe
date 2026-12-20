@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useIsVisible } from "@/lib/motion";
 import { motion, useMotionTemplate, useMotionValue } from "framer-motion";
 
 interface GlowingEffectProps {
@@ -23,22 +24,31 @@ export const GlowingEffect = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const mouseX = useMotionValue(0);
   const mouseY = useMotionValue(0);
+  const visible = useIsVisible(containerRef);
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (disabled) return;
-      if (!containerRef.current) return;
-      
+    // Only cards on screen follow the mouse, at most once per frame, and only with a mouse.
+    if (disabled || !visible || !window.matchMedia?.("(pointer: fine)").matches) return;
+    let frame = 0;
+    let last: MouseEvent | null = null;
+    const update = () => {
+      frame = 0;
+      if (!last || !containerRef.current) return;
       const { left, top } = containerRef.current.getBoundingClientRect();
-      mouseX.set(e.clientX - left);
-      mouseY.set(e.clientY - top);
+      mouseX.set(last.clientX - left);
+      mouseY.set(last.clientY - top);
+    };
+    const handleMouseMove = (e: MouseEvent) => {
+      last = e;
+      if (!frame) frame = requestAnimationFrame(update);
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
+      cancelAnimationFrame(frame);
     };
-  }, [disabled, mouseX, mouseY]);
+  }, [disabled, visible, mouseX, mouseY]);
 
   if (disabled || !glow) return null;
 
