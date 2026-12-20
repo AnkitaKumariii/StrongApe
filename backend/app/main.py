@@ -13,7 +13,8 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
-from app.core.database import Base, engine
+from app.core.database import AsyncSessionLocal, Base, engine
+from app.services.challenge import ChallengeService
 from app.core.errors import register_error_handlers
 from app.routes.api import api_router
 from app.routes.ws_chats import ws_router
@@ -85,6 +86,8 @@ async def on_startup():
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        async with AsyncSessionLocal() as db:
+            await ChallengeService.ensure_default_challenges(db)
     except Exception as exc:
         # Don't log DATABASE_URL: it contains the database password.
         logger.error(

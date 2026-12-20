@@ -86,7 +86,7 @@ export function EmailLoginForm({ onDone, onSwitch }: { onDone: () => void; onSwi
           maxLength={200}
         />
       </div>
-      <Button type="submit" className="w-full rounded-full font-bold" disabled={submitting}>
+      <Button type="submit" className="w-full rounded-full font-bold text-white" disabled={submitting}>
         {submitting ? "Signing in…" : "Sign in"}
       </Button>
       <p className="text-xs text-center text-slate-500 dark:text-slate-400">
@@ -185,7 +185,7 @@ export function EmailRegisterForm({ onDone, onSwitch }: { onDone: () => void; on
           maxLength={72}
         />
       </div>
-      <Button type="submit" className="w-full rounded-full font-bold" disabled={submitting}>
+      <Button type="submit" className="w-full rounded-full font-bold text-white" disabled={submitting}>
         {submitting ? "Creating account…" : "Create account"}
       </Button>
       <p className="text-xs text-center text-slate-500 dark:text-slate-400">

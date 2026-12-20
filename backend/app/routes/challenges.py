@@ -26,6 +26,13 @@ async def list_active_challenges(
 ):
     return await ChallengeController.list_active(db=db, user=current_user)
 
+@router.get("/completed", response_model=List[UserChallengeOut])
+async def list_completed_challenges(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    return await ChallengeController.list_completed(db=db, user=current_user)
+
 @router.get("/browse", response_model=List[ChallengeOut])
 async def list_browsable_challenges(
     db: AsyncSession = Depends(get_db),

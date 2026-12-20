@@ -261,7 +261,7 @@ async def test_communities_flow(client: AsyncClient):
 
 # Test Challenges Flow
 @pytest.mark.asyncio
-async def test_challenges_flow(client: AsyncClient):
+async def test_challenges_flow(client: AsyncClient, monkeypatch):
     login_payload = {
         "username_or_email": "strongape1",
         "password": "strongpassword123"
@@ -305,19 +305,63 @@ async def test_challenges_flow(client: AsyncClient):
     assert len(active) == 1
     assert active[0]["challenge_id"] == ch_id
 
-    # 5. Progress comes from real check-ins, not from the client-sent `days`.
-    # The user checked in once today (earlier test), so progress is 1 day.
+    # 5. Progress comes from real check-ins logged after joining, not from the
+    # client-sent `days`. Today's check-in (earlier test) predates the join.
     response = await client.post(f"/api/challenges/{ch_id}/progress?days=30", headers=headers)
     assert response.status_code == 200
     prog = response.json()
-    assert prog["progress_days"] == 1
+    assert prog["progress_days"] == 0
     assert prog["is_completed"] is False
+    assert prog["challenge"]["participant_count"] == 1
 
     # Still one active challenge, and no reward was paid
     response = await client.get("/api/challenges/active", headers=headers)
     assert len(response.json()) == 1
     response = await client.get("/api/users/me", headers=headers)
     assert response.json()["xp"] == 200
+
+    # 6. A short challenge completes from daily check-ins alone.
+    response = await client.post("/api/challenges", json={
+        "title": "7-Day Test Sprint",
+        "description": "Check in seven days in a row.",
+        "total_days": 7,
+        "xp_reward": 140,
+    }, headers=headers)
+    sprint_id = response.json()["id"]
+    assert (await client.post(f"/api/challenges/{sprint_id}/join", headers=headers)).status_code == 200
+
+    from datetime import datetime, timedelta, timezone
+    from app.core import dates
+    real_now = datetime.now(timezone.utc)
+    completed = []
+    for day in range(1, 8):
+        fake_now = real_now + timedelta(days=day)
+        monkeypatch.setattr(dates, "_utc_now", lambda fake_now=fake_now: fake_now)
+        response = await client.post("/api/checkin", json={
+            "duration_minutes": 30, "intensity": "Medium",
+            "local_date": fake_now.date().isoformat(),
+        }, headers=headers)
+        assert response.status_code == 201, response.text
+        completed = response.json()["completed_challenges"]
+        if day < 7:
+            assert completed == []
+    assert completed == ["7-Day Test Sprint"]
+
+    me = (await client.get("/api/users/me", headers=headers)).json()
+    assert me["current_streak"] == 8  # the earlier check-in today plus 7 more days
+    assert me["xp"] == 200 + 7 * 200 + 140
+
+    response = await client.get("/api/challenges/completed", headers=headers)
+    assert [c["challenge_id"] for c in response.json()] == [sprint_id]
+    response = await client.get("/api/challenges/active", headers=headers)
+    active = {c["challenge_id"]: c for c in response.json()}
+    assert active[ch_id]["progress_days"] == 7
+
+    # 7. Missing days resets the streak shown everywhere.
+    later = real_now + timedelta(days=12)
+    monkeypatch.setattr(dates, "_utc_now", lambda: later)
+    me = (await client.get("/api/users/me", headers=headers)).json()
+    assert me["current_streak"] == 0
 
 
 # Test Chats & Messaging Flow

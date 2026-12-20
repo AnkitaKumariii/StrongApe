@@ -1,5 +1,5 @@
 import math
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator
 from typing import Optional, Dict, Any, List, Union
 from datetime import datetime, date
 
@@ -108,7 +108,8 @@ class UserOut(UserBase):
     avatar_url: Optional[str] = None
     level: int
     xp: int
-    current_streak: int
+    # Read from User.active_streak so a missed day shows as 0 without a nightly job.
+    current_streak: int = Field(validation_alias=AliasChoices("active_streak", "current_streak"))
     last_checkin: Optional[date] = None
     gym_name: Optional[str] = None
     location_lat: Optional[float] = None
@@ -125,7 +126,7 @@ class UserPublic(BaseModel):
     full_name: str
     avatar_url: Optional[str] = None
     level: int
-    current_streak: int
+    current_streak: int = Field(validation_alias=AliasChoices("active_streak", "current_streak"))
     gym_name: Optional[str] = None
 
     class Config:

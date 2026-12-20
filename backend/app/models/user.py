@@ -1,6 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, JSON, Date, DateTime, Boolean
 from sqlalchemy.sql import func
 from app.core.database import Base
+from app.core.dates import streak_is_alive
 
 class User(Base):
     __tablename__ = "users"
@@ -27,3 +28,8 @@ class User(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+    @property
+    def active_streak(self) -> int:
+        """The streak as it stands today: 0 once a day has been missed."""
+        return self.current_streak if streak_is_alive(self.last_checkin) else 0

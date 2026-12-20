@@ -20,6 +20,7 @@ import { Link } from "react-router-dom"
 import { Trophy, Activity, Target, Flame, Dumbbell, ScanLine, Image as ImageIcon, ListChecks } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
+import { localDateISO } from "@/lib/utils"
 
 function PostSkeleton() {
   return (
@@ -207,6 +208,7 @@ export function Dashboard() {
   const [notes, setNotes] = useState("");
   const [logLoading, setLogLoading] = useState(false);
   const [logError, setLogError] = useState("");
+  const [celebration, setCelebration] = useState("");
 
   const fetchFeed = async () => {
     try {
@@ -322,11 +324,18 @@ export function Dashboard() {
         throw new Error("Duration must be a positive integer.");
       }
 
-      await api.post("/api/checkin", {
+      const result = await api.post<{ completed_challenges?: string[] }>("/api/checkin", {
         duration_minutes: durationVal,
         intensity: intensity,
-        notes: notes || null
+        notes: notes || null,
+        // Count the check-in on the user's own calendar day.
+        local_date: localDateISO(),
       });
+      const done = result?.completed_challenges ?? [];
+      if (done.length > 0) {
+        setCelebration(`Challenge complete: ${done.join(", ")}! 🏆`);
+        setTimeout(() => setCelebration(""), 8000);
+      }
 
       // Reset fields
       setNotes("");
@@ -349,6 +358,15 @@ export function Dashboard() {
 
   return (
     <Layout>
+      {celebration && (
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-50 max-w-sm px-5 py-3 rounded-2xl bg-amber-50 border border-amber-200 shadow-lg text-amber-800 font-bold"
+        >
+          {celebration}{" "}
+          <Link to="/challenges" className="underline">See challenges</Link>
+        </div>
+      )}
 
 
       <ShuffleHero 
