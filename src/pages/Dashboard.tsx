@@ -284,26 +284,6 @@ export function Dashboard() {
         <ProgressCard streak={user?.current_streak || 0} level={level} currentXP={currentXP} maxXP={maxXP} />
       )}
 
-      {/* Feature previews: AI Workout Routines and the AI Food Scanner */}
-      <div className="bg-white rounded-3xl p-8 mb-12 shadow-lg border border-slate-200">
-        <div className="text-center mb-8">
-          <h2 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">
-            Everything You Need for <span className="text-primary">Fitness Success</span>
-          </h2>
-          <p className="text-sm text-slate-500 max-w-xl mx-auto font-medium">
-            AI workout plans built around your goals, and a food scanner that tells you what's on your plate.
-          </p>
-        </div>
-        <div className="grid md:grid-cols-2 gap-4">
-          <LazySection minHeight={320}>
-            <WorkoutGallery />
-          </LazySection>
-          <LazySection minHeight={320}>
-            <ApeGallery />
-          </LazySection>
-        </div>
-      </div>
-
       {!isGuest && !user?.settings?.fitness_profile && (
         <Link
           to="/workout-routines"
@@ -489,6 +469,26 @@ export function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Feature previews: AI Workout Routines and the AI Food Scanner */}
+      <div className="bg-white rounded-3xl p-8 mt-12 mb-12 shadow-lg border border-slate-200">
+        <div className="text-center mb-8">
+          <h2 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">
+            Everything You Need for <span className="text-primary">Fitness Success</span>
+          </h2>
+          <p className="text-sm text-slate-500 max-w-xl mx-auto font-medium">
+            AI workout plans built around your goals, and a food scanner that tells you what's on your plate.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 gap-4">
+          <LazySection minHeight={320}>
+            <WorkoutGallery />
+          </LazySection>
+          <LazySection minHeight={320}>
+            <ApeGallery />
+          </LazySection>
+        </div>
+      </div>
 
       {/* Log Workout Dialog */}
       <Dialog open={isLogWorkoutOpen} onOpenChange={setIsLogWorkoutOpen}>
