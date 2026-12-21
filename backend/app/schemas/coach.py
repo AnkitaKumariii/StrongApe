@@ -36,3 +36,24 @@ class CoachChatOut(BaseModel):
 class CoachActionIn(BaseModel):
     decision: Literal["confirm", "dismiss"]
     local_date: Optional[date] = None
+
+
+class CoachWeekDay(BaseModel):
+    date: date
+    worked_out: bool
+
+
+class CoachStatusOut(BaseModel):
+    """What the coach character on the homepage shows."""
+    # welcome, celebrate, happy, sleepy, nudge, worried, sad or excited
+    mood: str
+    line: str
+    quick_replies: List[str]
+    streak: int
+    logged_today: bool
+    days_since_last_workout: Optional[int] = None
+    week: List[CoachWeekDay]
+    meals_today: int
+    protein_today_g: float
+    # The latest reply that still has a suggestion waiting for Confirm, if any.
+    pending_message: Optional[CoachMessageOut] = None

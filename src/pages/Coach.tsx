@@ -1,35 +1,15 @@
 import { useEffect, useRef, useState } from "react"
-import { Link } from "react-router-dom"
-import { Bot, Send, Loader2, Dumbbell, Target, CheckCircle2, XCircle, RotateCcw, Flame } from "lucide-react"
+import { Send, Loader2, RotateCcw } from "lucide-react"
 import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { api, errorMessage } from "@/lib/api"
-import { localDateISO, cn } from "@/lib/utils"
+import { cn } from "@/lib/utils"
 import { useAuth } from "@/context/AuthContext"
-
-type ActionType = "plan_change" | "join_challenge" | "log_workout"
-
-interface CoachAction {
-  type: ActionType
-  summary: string
-  status: "pending" | "applying" | "done" | "dismissed" | "failed"
-  result?: string | null
-}
-
-interface CoachMessage {
-  id: number
-  role: "user" | "coach"
-  content: string
-  actions?: CoachAction[] | null
-  created_at: string
-}
-
-interface ChatResponse {
-  user_message: CoachMessage
-  reply: CoachMessage
-}
+import { decideCoachAction, sendCoachMessage, type CoachAction, type CoachMessage } from "@/lib/coach"
+import { CoachFace } from "@/components/domain/coach/CoachFace"
+import { ActionCard, RichText } from "@/components/domain/coach/CoachActionCard"
 
 const STARTERS = [
   "I missed 3 days, what now?",
@@ -37,83 +17,6 @@ const STARTERS = [
   "My knee hurts, can you adjust my plan?",
   "Find me a challenge that suits me",
 ]
-
-const ACTION_ICONS: Record<ActionType, typeof Dumbbell> = {
-  plan_change: Dumbbell,
-  join_challenge: Target,
-  log_workout: Flame,
-}
-
-const ACTION_LINKS: Record<ActionType, { to: string; label: string }> = {
-  plan_change: { to: "/workout-routines", label: "View plan" },
-  join_challenge: { to: "/challenges", label: "View challenges" },
-  log_workout: { to: "/", label: "View feed" },
-}
-
-/** Coach replies may use **bold**; show that, and keep everything else as plain text. */
-function RichText({ text }: { text: string }) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g)
-  return (
-    <p className="whitespace-pre-wrap break-words">
-      {parts.map((part, i) =>
-        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-          <strong key={i}>{part.slice(2, -2)}</strong>
-        ) : (
-          <span key={i}>{part.replace(/^\s*[*-] /gm, "• ")}</span>
-        )
-      )}
-    </p>
-  )
-}
-
-function ActionCard({
-  action,
-  busy,
-  onDecide,
-}: {
-  action: CoachAction
-  busy: boolean
-  onDecide: (decision: "confirm" | "dismiss") => void
-}) {
-  const Icon = ACTION_ICONS[action.type] ?? Dumbbell
-  const link = ACTION_LINKS[action.type]
-  const working = busy || action.status === "applying"
-  return (
-    <div className="mt-2 rounded-2xl border border-primary/20 bg-primary/5 p-3">
-      <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-          <Icon className="w-4 h-4 text-primary" aria-hidden="true" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-slate-900">{action.summary}</p>
-          {action.status === "pending" || action.status === "applying" ? (
-            <div className="flex gap-2 mt-2">
-              <Button size="sm" className="rounded-full font-bold" disabled={working} onClick={() => onDecide("confirm")}>
-                {working ? <Loader2 className="w-4 h-4 animate-spin" /> : "Confirm"}
-              </Button>
-              <Button size="sm" variant="outline" className="rounded-full font-bold" disabled={working} onClick={() => onDecide("dismiss")}>
-                Not now
-              </Button>
-            </div>
-          ) : action.status === "done" ? (
-            <p className="text-xs font-semibold text-green-600 mt-1 flex flex-wrap items-center gap-x-1">
-              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-              {action.result || "Done"}{" "}
-              <Link to={link.to} className="underline text-primary ml-1">{link.label}</Link>
-            </p>
-          ) : action.status === "failed" ? (
-            <p className="text-xs font-semibold text-red-600 mt-1 flex items-center gap-1">
-              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-              {action.result || "Couldn't apply this."}
-            </p>
-          ) : (
-            <p className="text-xs font-medium text-slate-400 mt-1">Skipped</p>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 export function Coach() {
   const { user, token, setIsLoginOpen, refreshProfile } = useAuth()
@@ -165,7 +68,7 @@ export function Coach() {
     const tempId = tempIds.current
     setMessages((prev) => [...prev, { id: tempId, role: "user", content: message, created_at: "" }])
     try {
-      const res = await api.post<ChatResponse>("/api/coach/chat", { message, local_date: localDateISO() })
+      const res = await sendCoachMessage(message)
       setMessages((prev) => [...prev.filter((m) => m.id !== tempId), res.user_message, res.reply])
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId))
@@ -181,10 +84,7 @@ export function Coach() {
     setBusyAction(key)
     setError(null)
     try {
-      const updated = await api.post<CoachMessage>(`/api/coach/messages/${messageId}/actions/${index}`, {
-        decision,
-        local_date: localDateISO(),
-      })
+      const updated = await decideCoachAction(messageId, index, decision)
       setMessages((prev) => prev.map((m) => (m.id === messageId ? updated : m)))
       // Logging a workout changes streak and XP shown around the app.
       if (decision === "confirm" && action.type === "log_workout") refreshProfile().catch(() => {})
@@ -206,7 +106,7 @@ export function Coach() {
         <div className="flex items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <Bot className="w-8 h-8 text-primary" aria-hidden="true" />
+              <CoachFace mood={sending ? "thinking" : "happy"} size={40} decorative />
               AI Coach
             </h1>
             <p className="text-slate-500 font-medium">
@@ -258,9 +158,7 @@ export function Coach() {
                   <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
                     <div className={cn("max-w-[85%]", m.role === "coach" && "flex gap-2")}>
                       {m.role === "coach" && (
-                        <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0 mt-1">
-                          <Bot className="w-4 h-4 text-white" aria-hidden="true" />
-                        </div>
+                        <CoachFace mood="happy" size={32} decorative className="shrink-0 mt-1" />
                       )}
                       <div className="min-w-0">
                         <div
@@ -288,9 +186,7 @@ export function Coach() {
               )}
               {sending && (
                 <div className="flex gap-2 items-center text-slate-500 text-sm font-medium">
-                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
-                    <Bot className="w-4 h-4 text-white" aria-hidden="true" />
-                  </div>
+                  <CoachFace mood="thinking" size={32} decorative />
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Checking your data...
                 </div>
               )}
