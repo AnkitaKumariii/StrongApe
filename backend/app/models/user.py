@@ -24,6 +24,8 @@ class User(Base):
     # No longer written or shown: Nearby works from gyms now. Kept so old rows stay readable.
     location_lat = Column(Float, nullable=True)
     location_lon = Column(Float, nullable=True)
+    # When the location was last saved; Nearby ignores locations older than a week.
+    location_updated_at = Column(DateTime(timezone=True), nullable=True)
     
     settings = Column(JSON, default=dict, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)

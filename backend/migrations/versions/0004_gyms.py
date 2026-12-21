@@ -1,11 +1,8 @@
 """Gyms for Nearby Apes, and users.gym_id
 
 Revision ID: 0004
-Revises: 0002
+Revises: 0003
 Create Date: 2026-12-21 06:00:00
-
-Numbered 0004 because an open pull request adds its own 0003. Whichever of the two
-merges second must point its down_revision at the other, so there is one head.
 """
 from typing import Sequence, Union
 
@@ -14,7 +11,7 @@ import sqlalchemy as sa
 
 
 revision: str = '0004'
-down_revision: Union[str, Sequence[str], None] = '0002'
+down_revision: Union[str, Sequence[str], None] = '0003'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

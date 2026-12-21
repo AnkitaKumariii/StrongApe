@@ -706,7 +706,7 @@ export function Messages() {
         title={pendingDelete?.kind === "thread" ? "Delete this conversation?" : "Delete this message?"}
         description={
           pendingDelete?.kind === "thread"
-            ? "All of its messages will be deleted."
+            ? "It will be removed from your chats. The other person keeps their copy."
             : "It will be removed for both of you."
         }
         onConfirm={async () => {

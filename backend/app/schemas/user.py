@@ -8,7 +8,7 @@ USERNAME_PATTERN = r"^[A-Za-z0-9_.-]+$"
 
 # Settings keys a user may change through the profile endpoint. Anything else in
 # `settings` is server-owned (for example the linked Google account id).
-USER_EDITABLE_SETTINGS = {"notifications", "privacy", "fitness_profile"}
+USER_EDITABLE_SETTINGS = {"notifications", "privacy", "nearby_visible", "fitness_profile"}
 
 _FitnessValue = Union[str, int, float, bool, List[str], None]
 
@@ -63,6 +63,8 @@ class UserSettingsUpdate(BaseModel):
 
     notifications: Optional[bool] = None
     privacy: Optional[bool] = None
+    # Opt-in for Nearby (off unless turned on). Turning it off deletes the saved location.
+    nearby_visible: Optional[bool] = None
     fitness_profile: Optional[FitnessProfile] = None
 
 
