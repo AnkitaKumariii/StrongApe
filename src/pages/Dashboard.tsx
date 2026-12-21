@@ -1,30 +1,19 @@
-import { useState, useEffect, useRef, lazy } from "react"
+import { useState, useEffect, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { ShuffleHero } from "@/components/ui/shuffle-hero"
 import { Layout } from "@/components/layout/Layout"
 import { XPProgress } from "@/components/domain/XPProgress"
-import { UserCard } from "@/components/domain/UserCard"
-import { LazySection } from "@/components/ui/lazy-section"
 import { PostCarousel } from "@/components/domain/PostCarousel"
-import { Meteors } from "@/components/ui/meteors"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Card, CardHeader, CardContent, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Link, useNavigate } from "react-router-dom"
-import { Trophy, Activity, Target, Flame, Image as ImageIcon, ListChecks } from "lucide-react"
+import { Activity, Flame, Image as ImageIcon, ListChecks, Sparkles, ArrowRight, Dumbbell } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { api, errorMessage } from "@/lib/api"
 import { useLoader } from "@/lib/useLoader"
 import { localDateISO } from "@/lib/utils"
-
-// Below-the-fold sections (and gsap, which they use) load only when scrolled near.
-const ApeGallery = lazy(() => import("@/components/domain/ApeGallery").then((m) => ({ default: m.ApeGallery })))
-const WorkoutGallery = lazy(() => import("@/components/domain/WorkoutGallery").then((m) => ({ default: m.WorkoutGallery })))
-const FitnessProfileSetup = lazy(() =>
-  import("@/components/domain/FitnessProfileSetup").then((m) => ({ default: m.FitnessProfileSetup })),
-)
 
 function PostSkeleton() {
   return (
@@ -50,78 +39,6 @@ function PostSkeleton() {
   );
 }
 
-import { AnimatedTooltip } from "@/components/ui/animated-tooltip"
-import { GlowingEffect } from "@/components/ui/glowing-effect"
-const GlowingCard = ({ children, className = "", innerClassName = "bg-white" }: { children: React.ReactNode, className?: string, innerClassName?: string }) => {
-  return (
-    <div className={`group relative rounded-3xl border border-slate-200/50 p-[3px] ${className}`}>
-      <GlowingEffect
-        blur={0}
-        borderWidth={3}
-        spread={150}
-        glow={true}
-        disabled={false}
-        proximity={120}
-        inactiveZone={0.01}
-      />
-      <div className={`relative flex h-full flex-col overflow-hidden rounded-[calc(1.5rem-3px)] shadow-sm z-10 ${innerClassName}`}>
-        {children}
-      </div>
-    </div>
-  );
-};
-
-const people = [
-  {
-    id: 1,
-    name: "John Doe",
-    designation: "Powerlifter",
-    image:
-      "https://images.unsplash.com/photo-1599566150163-29194dcaad36?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=120&q=75",
-    recentPost: "Just hit a new PR on the deadlift today! 405lbs for 3 reps! Let's go! 🏋️‍♂️🔥"
-  },
-  {
-    id: 2,
-    name: "Robert Johnson",
-    designation: "Calisthenics",
-    image:
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8YXZhdGFyfGVufDB8fDB8fHww&auto=format&fit=crop&w=120&q=75",
-    recentPost: "Finally unlocked the full planche after 6 months of training. Consistency is everything. 💪"
-  },
-  {
-    id: 3,
-    name: "Jane Smith",
-    designation: "CrossFit Athlete",
-    image:
-      "https://images.unsplash.com/photo-1580489944761-15a19d654956?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NXx8YXZhdGFyfGVufDB8fDB8fHww&auto=format&fit=crop&w=120&q=75",
-    recentPost: "Murph challenge completed in 45:12! That was brutal but feeling amazing now. 🏃‍♀️💨"
-  },
-  {
-    id: 4,
-    name: "Emily Davis",
-    designation: "Yoga Instructor",
-    image:
-      "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTB8fGF2YXRhcnxlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&w=120&q=75",
-    recentPost: "Morning flow session to start the day. Remember to focus on your breathing today! 🧘‍♀️✨"
-  },
-  {
-    id: 5,
-    name: "Tyler Durden",
-    designation: "Bodybuilder",
-    image:
-      "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=120&q=75",
-    recentPost: "Chest day complete. The pump was unreal today. Eating 300g of protein to recover. 🦍🥩"
-  },
-  {
-    id: 6,
-    name: "Dora",
-    designation: "Marathon Runner",
-    image:
-      "https://images.unsplash.com/photo-1544725176-7c40e5a71c5e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=120&q=75",
-    recentPost: "Just signed up for the Boston Marathon! Time to start the 16-week prep block. 🏃‍♀️🏅"
-  },
-];
-
 interface PostAuthor {
   id: number;
   username: string;
@@ -144,17 +61,6 @@ interface Post {
   media_url?: string;
 }
 
-interface NearbyUser {
-  id: number;
-  username: string;
-  full_name: string;
-  avatar_url: string | null;
-  level: number;
-  current_streak: number;
-  gym_name: string | null;
-  distance_km: number;
-}
-
 function formatTimeAgo(dateStr: string) {
   const now = new Date();
   const date = new Date(dateStr);
@@ -168,8 +74,71 @@ function formatTimeAgo(dateStr: string) {
   return `${diffDays}d ago`;
 }
 
+function DashboardHero({
+  isGuest,
+  username,
+  streak,
+  level,
+  currentXP,
+  maxXP,
+  onLogWorkout,
+  onSignIn,
+}: {
+  isGuest: boolean
+  username?: string
+  streak: number
+  level: number
+  currentXP: number
+  maxXP: number
+  onLogWorkout: () => void
+  onSignIn: () => void
+}) {
+  if (isGuest) {
+    return (
+      <section className="max-w-2xl mx-auto text-center py-16 md:py-24">
+        <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-6">
+          <Dumbbell className="w-7 h-7 text-primary" />
+        </div>
+        <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight mb-4">
+          Welcome to StrongApe.
+        </h1>
+        <p className="text-base md:text-lg text-slate-500 font-medium mb-8">
+          Log your workouts, keep your streak alive and train with apes at your gym.
+        </p>
+        <Button onClick={onSignIn} className="rounded-full font-bold px-8 h-12 text-base shadow-lg shadow-primary/20">
+          Sign in to get started
+        </Button>
+      </section>
+    )
+  }
+
+  return (
+    <section className="max-w-2xl mx-auto w-full bg-white border border-slate-200 rounded-3xl p-6 md:p-8 shadow-sm mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div className="min-w-0">
+          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight truncate">
+            Welcome back, {username || "Ape"}.
+          </h1>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-500 mt-1">
+            <Flame className="w-4 h-4 text-orange-500" />
+            {streak > 0 ? `${streak}-day streak. Keep it going!` : "Log a workout today to start a streak."}
+          </p>
+        </div>
+        <Button
+          onClick={onLogWorkout}
+          className="rounded-full font-bold px-6 h-11 shadow-lg shadow-primary/20 shrink-0"
+        >
+          Log today's workout
+        </Button>
+      </div>
+      <XPProgress currentXP={currentXP} maxXP={maxXP} level={level} />
+    </section>
+  )
+}
+
 export function Dashboard() {
-  const { user, token, refreshProfile } = useAuth();
+  const { user, token, refreshProfile, setIsLoginOpen } = useAuth();
+  const isGuest = !user || user.id === 0;
   const navigate = useNavigate();
 
   // States
@@ -194,9 +163,6 @@ export function Dashboard() {
   }, [previewUrl]);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
-  const [nearbyLoading, setNearbyLoading] = useState(true);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFileError(null);
@@ -229,29 +195,6 @@ export function Dashboard() {
   const [logLoading, setLogLoading] = useState(false);
   const [logError, setLogError] = useState("");
   const [celebration, setCelebration] = useState("");
-
-  // Nearby partners need an authenticated user; skip for guests (id 0) and
-  // re-run once auth resolves to a real user id.
-  // Loading/list state is derived for guests so no setState runs in the effect.
-  const userId = user?.id;
-  const canFetchNearby = !!userId && !!token;
-  useEffect(() => {
-    if (!canFetchNearby) return;
-    let cancelled = false;
-    api.get<NearbyUser[]>("/api/users/nearby?max_distance_km=20")
-      .then((data) => {
-        if (!cancelled) setNearbyUsers(data.slice(0, 3)); // Display up to 3 partners in sidebar
-      })
-      .catch((err) => console.error("Failed to fetch nearby users:", err))
-      .finally(() => {
-        if (!cancelled) setNearbyLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [userId, canFetchNearby]);
-  const showNearbyLoading = canFetchNearby && nearbyLoading;
-  const visibleNearbyUsers = canFetchNearby ? nearbyUsers : [];
 
   const handleCreatePost = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -368,58 +311,35 @@ export function Dashboard() {
       )}
 
 
-      <ShuffleHero 
-        username={user?.username} 
-        isGuest={!user || user.id === 0}
-        onLogWorkoutClick={() => { setLogError(""); setIsLogWorkoutOpen(true); }} 
+      <DashboardHero
+        isGuest={isGuest}
+        username={user?.full_name || user?.username}
+        streak={user?.current_streak || 0}
+        level={level}
+        currentXP={currentXP}
+        maxXP={maxXP}
+        onLogWorkout={() => { setLogError(""); setIsLogWorkoutOpen(true); }}
+        onSignIn={() => setIsLoginOpen(true)}
       />
 
-      <LazySection minHeight={600}>
-        <FitnessProfileSetup />
-      </LazySection>
+      {!isGuest && !user?.settings?.fitness_profile && (
+        <Link
+          to="/workout-routines"
+          className="max-w-2xl mx-auto mb-8 flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-5 py-4 text-sm font-semibold text-slate-700 hover:bg-primary/10 transition-colors"
+        >
+          <Sparkles className="w-5 h-5 text-primary shrink-0" />
+          <span className="flex-1">Set up your fitness profile to get a personal AI workout plan.</span>
+          <ArrowRight className="w-4 h-4 text-primary shrink-0" />
+        </Link>
+      )}
 
-      {/* Features Quick Links */}
-      <div className="bg-white rounded-3xl p-8 mb-12 shadow-lg border border-slate-200">
-        <div className="text-center mb-8">
-          <h2 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">
-            Everything You Need for <span className="text-primary">Fitness Success</span>
-          </h2>
-          <p className="text-sm text-slate-500 max-w-xl mx-auto font-medium">
-            This comprehensive platform combines cutting-edge AI technology with proven fitness science to deliver results that exceed your expectations.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          {/* Workout Routines Preview */}
-          <LazySection minHeight={320}>
-            <WorkoutGallery />
-          </LazySection>
-
-          {/* Food Scanner Preview */}
-          <LazySection minHeight={320}>
-            <ApeGallery />
-          </LazySection>
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-12 max-w-4xl mx-auto w-full">
-
-        {/* Top Section - Feed */}
-        <div className="space-y-6 w-full">
-          {/* Active Community Members */}
-          <div className="bg-white rounded-3xl p-6 shadow-sm border border-slate-200">
-            <h3 className="font-bold text-slate-900 mb-6 text-center">Active Community Members</h3>
-            <div className="flex flex-row items-center justify-center w-full">
-              <AnimatedTooltip items={people} />
-            </div>
-          </div>
-
+      {!isGuest && (
+        <div className="max-w-2xl mx-auto w-full space-y-6">
           <motion.div
             animate={{
               boxShadow: isPostFocused ? "0 10px 25px -5px rgba(0, 104, 249, 0.15)" : "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
-              borderColor: isPostFocused ? "rgba(0, 104, 249, 0.3)" : "rgba(226, 232, 240, 1)",
             }}
-            className="rounded-xl bg-white border border-slate-200 transition-colors duration-200"
+            className={`rounded-xl bg-white border transition-colors duration-200 ${isPostFocused ? "border-primary/30" : "border-slate-200"}`}
           >
             <CardContent className="p-4 flex gap-4">
               <Avatar className="w-10 h-10 flex-shrink-0 border-2 border-transparent hover:border-primary transition-all cursor-pointer">
@@ -496,20 +416,18 @@ export function Dashboard() {
                   >
                     <div className="flex gap-2">
                       <motion.button
-                        whileHover={{ backgroundColor: "rgba(241, 245, 249, 1)", color: "rgba(15, 23, 42, 1)" }}
                         whileTap={{ scale: 0.95 }}
                         type="button"
-                        className="flex items-center gap-2 px-3 py-1.5 text-slate-500 rounded-full font-medium cursor-pointer transition-colors text-sm"
+                        className="flex items-center gap-2 px-3 py-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-full font-medium cursor-pointer transition-colors text-sm"
                         onClick={() => fileInputRef.current?.click()}
                       >
                         <ImageIcon className="w-4 h-4" />
                         Photo
                       </motion.button>
                       <motion.button
-                        whileHover={{ backgroundColor: "rgba(241, 245, 249, 1)", color: "rgba(15, 23, 42, 1)" }}
                         whileTap={{ scale: 0.95 }}
                         type="button"
-                        className="flex items-center gap-2 px-3 py-1.5 text-slate-500 rounded-full font-medium cursor-pointer transition-colors text-sm"
+                        className="flex items-center gap-2 px-3 py-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-full font-medium cursor-pointer transition-colors text-sm"
                         onClick={() => navigate("/workout-routines")}
                       >
                         <ListChecks className="w-4 h-4" />
@@ -588,132 +506,7 @@ export function Dashboard() {
             )}
           </div>
         </div>
-
-        {/* Bottom Section - Stats & Recommendations */}
-        <div className="w-full">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-
-            {/* Left Col - Stats */}
-            <div className="space-y-6">
-              <GlowingCard innerClassName="bg-gradient-to-br from-slate-900 to-slate-800 text-white">
-                <Card className="border-0 bg-transparent text-white overflow-hidden relative shadow-none h-full w-full">
-                  <Meteors number={18} className="before:from-primary bg-primary shadow-[0_0_0_1px_#ffffff20]" />
-                  <div className="absolute -right-4 -top-4 w-24 h-24 bg-primary/20 rounded-full blur-xl"></div>
-                  <CardContent className="p-6 relative z-10">
-                    <div className="flex items-center gap-4 mb-2">
-                      <div className="w-12 h-12 rounded-2xl bg-primary/20 flex items-center justify-center border border-primary/30">
-                        <Flame className="w-6 h-6 text-primary" />
-                      </div>
-                      <div>
-                        <div className="text-3xl font-black">{user?.current_streak || 0}<span className="text-base text-primary ml-1">days</span></div>
-                        <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Current Streak</div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </GlowingCard>
-
-              <GlowingCard>
-                <Card className="border-0 shadow-none h-full w-full">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
-                      <Trophy className="w-4 h-4 text-primary" />
-                      XP Progress
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <XPProgress currentXP={currentXP} maxXP={maxXP} level={level} />
-                    <div className="text-right text-[10px] text-slate-400 font-bold mt-1 uppercase">Total: {user?.xp || 0} XP</div>
-                  </CardContent>
-                </Card>
-              </GlowingCard>
-            </div>
-
-            {/* Middle Col - More Stats & Leaderboard */}
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <GlowingCard>
-                  <Card className="border-0 shadow-none text-center p-4 h-full w-full">
-                    <Activity className="w-6 h-6 text-primary mx-auto mb-2" />
-                    <div className="text-2xl font-black text-slate-900">{user?.level || 1}</div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase">Ape Level</div>
-                  </Card>
-                </GlowingCard>
-                <GlowingCard>
-                  <Card className="border-0 shadow-none text-center p-4 h-full w-full">
-                    <Target className="w-6 h-6 text-primary mx-auto mb-2" />
-                    <div className="text-2xl font-black text-slate-900">{user?.settings?.notifications ? "Active" : "Muted"}</div>
-                    <div className="text-[10px] font-bold text-slate-500 uppercase">Alerts</div>
-                  </Card>
-                </GlowingCard>
-              </div>
-              <GlowingCard className="mt-8" innerClassName="bg-slate-50">
-                <Card className="border-0 shadow-none bg-transparent h-full w-full">
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-xs font-bold uppercase tracking-wider text-slate-900">Leaderboard Preview</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-4 pt-2">
-                    {[
-                      { rank: 1, name: "Vikas M.", xp: "9,800" },
-                      { rank: 2, name: "Arjun P.", xp: "8,400" },
-                      { rank: 3, name: "Kiran M.", xp: "7,900" }
-                    ].map((user) => (
-                      <div key={user.rank} className="flex items-center gap-3">
-                        <div className={`w-6 text-center font-black ${user.rank === 1 ? 'text-primary' : user.rank === 2 ? 'text-slate-400' : 'text-slate-600'}`}>{user.rank}</div>
-                        <Avatar className="w-8 h-8 flex-shrink-0">
-                          <AvatarFallback className="bg-slate-200 text-slate-500 font-bold text-xs">{user.name.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <div className="font-bold text-sm text-slate-900 flex-1">{user.name}</div>
-                        <div className="text-xs font-bold text-slate-500">{user.xp}</div>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              </GlowingCard>
-            </div>
-
-            {/* Right Col - Recommendations */}
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h2 className="font-bold text-sm text-slate-900 uppercase tracking-wider">Nearby Partners</h2>
-                <Button asChild variant="link" className="text-xs font-bold text-primary p-0 h-auto">
-                  <a href="/nearby">See all</a>
-                </Button>
-              </div>
-
-              <div className="space-y-3">
-                {showNearbyLoading ? (
-                  <div className="text-center py-4 text-xs text-slate-400">Loading partners...</div>
-                ) : visibleNearbyUsers.length === 0 ? (
-                  <GlowingCard innerClassName="bg-slate-50">
-                    <div className="text-slate-500 text-xs font-medium p-4 h-full w-full">
-                      Set location in profile to find nearby workout partners.
-                    </div>
-                  </GlowingCard>
-                ) : (
-                  visibleNearbyUsers.map(u => (
-                    <GlowingCard key={u.id} innerClassName="bg-white">
-                      <div className="border-0 p-0 shadow-none h-full w-full">
-                        <UserCard
-                          name={u.full_name || u.username}
-                          initials={u.full_name ? u.full_name.charAt(0).toUpperCase() : u.username.charAt(0).toUpperCase()}
-                          level={u.level}
-                          distance={`${u.distance_km} km`}
-                          tags={[u.gym_name || "Gym Athlete"]}
-                          active={u.current_streak > 0}
-                          onMessage={() => navigate(`/messages?with=${u.id}`)}
-                        />
-                      </div>
-                    </GlowingCard>
-                  ))
-                )}
-              </div>
-            </div>
-
-          </div>
-        </div>
-
-      </div>
+      )}
 
       {/* Log Workout Dialog */}
       <Dialog open={isLogWorkoutOpen} onOpenChange={setIsLogWorkoutOpen}>

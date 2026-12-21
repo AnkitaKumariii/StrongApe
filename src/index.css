@@ -71,26 +71,82 @@
   --border: 217 33% 20%;
   --input: 217 33% 24%;
 }
-.dark .bg-white,
-.dark .bg-white\/95,
-.dark .bg-white\/90,
-.dark .bg-white\/80 { background-color: rgb(15 23 42); }
-.dark .bg-slate-50,
-.dark .bg-slate-50\/50 { background-color: rgb(2 6 23); }
-.dark .bg-slate-100 { background-color: rgb(30 41 59); }
-.dark .bg-slate-200 { background-color: rgb(51 65 85); }
-.dark .text-slate-900,
-.dark .text-slate-800 { color: rgb(241 245 249); }
-.dark .text-slate-700,
-.dark .text-slate-600 { color: rgb(203 213 225); }
-.dark .text-slate-500 { color: rgb(148 163 184); }
-.dark .border-slate-200,
-.dark .border-slate-100,
-.dark .border-slate-200\/50 { border-color: rgb(30 41 59); }
-.dark .border-slate-300 { border-color: rgb(51 65 85); }
-.dark .hover\:bg-slate-50:hover,
-.dark .hover\:bg-slate-100:hover { background-color: rgb(30 41 59); }
-.dark .hover\:text-slate-900:hover { color: rgb(255 255 255); }
+/* The remaps below sit in the utilities layer with :where(.dark), so they
+   override the plain light class (e.g. bg-white) but still lose to state
+   variants on the same element (hover:, group-hover:, data-[state=active]:),
+   which an unlayered rule would silently beat. */
+@layer utilities {
+  /* Surfaces */
+  :where(.dark) .bg-white,
+  :where(.dark) .bg-white\/95,
+  :where(.dark) .bg-white\/90,
+  :where(.dark) .bg-white\/80,
+  :where(.dark) .bg-white\/70 { background-color: rgb(15 23 42); }
+  :where(.dark) .bg-slate-50,
+  :where(.dark) .bg-slate-50\/50,
+  :where(.dark) .bg-\[\#f8fafc\] { background-color: rgb(2 6 23); }
+  :where(.dark) .bg-slate-100 { background-color: rgb(30 41 59); }
+  :where(.dark) .bg-slate-200 { background-color: rgb(51 65 85); }
+
+  /* Text */
+  :where(.dark) .text-slate-900,
+  :where(.dark) .text-slate-800 { color: rgb(241 245 249); }
+  :where(.dark) .text-slate-700,
+  :where(.dark) .text-slate-600 { color: rgb(203 213 225); }
+  :where(.dark) .text-slate-500 { color: rgb(148 163 184); }
+
+  /* Borders */
+  :where(.dark) .border-slate-200,
+  :where(.dark) .border-slate-100,
+  :where(.dark) .border-slate-50,
+  :where(.dark) .border-slate-200\/50 { border-color: rgb(30 41 59); }
+  :where(.dark) .border-slate-300 { border-color: rgb(51 65 85); }
+
+  /* Hover / focus states written for light surfaces */
+  :where(.dark) .hover\:bg-slate-50:hover,
+  :where(.dark) .hover\:bg-slate-50\/50:hover,
+  :where(.dark) .hover\:bg-slate-100:hover { background-color: rgb(30 41 59); }
+  :where(.dark) .hover\:bg-slate-200:hover { background-color: rgb(51 65 85); }
+  :where(.dark) .hover\:text-slate-900:hover { color: rgb(255 255 255); }
+  :where(.dark) .hover\:text-slate-600:hover { color: rgb(226 232 240); }
+  :where(.dark) .focus\:bg-white:focus { background-color: rgb(15 23 42); }
+
+  /* Light gradient stops (e.g. the top-3 rows on the Leaderboard) turned into
+     pale cards with near-white text on them. Use faint tints instead. */
+  :where(.dark) .from-white,
+  :where(.dark) .from-slate-50 { --tw-gradient-from: rgb(148 163 184 / 0.12); }
+  :where(.dark) .to-slate-50 { --tw-gradient-to: rgb(2 6 23); }
+  :where(.dark) .from-amber-50\/30 { --tw-gradient-from: rgb(245 158 11 / 0.14); }
+  :where(.dark) .from-orange-50\/20 { --tw-gradient-from: rgb(249 115 22 / 0.12); }
+
+  /* Coloured badges and alerts: pale fills become faint tints, and the dark
+     text on them becomes the lighter shade of the same colour. */
+  :where(.dark) .bg-red-50 { background-color: rgb(239 68 68 / 0.12); }
+  :where(.dark) .bg-rose-50 { background-color: rgb(244 63 94 / 0.12); }
+  :where(.dark) .bg-orange-50 { background-color: rgb(249 115 22 / 0.14); }
+  :where(.dark) .bg-amber-50 { background-color: rgb(245 158 11 / 0.14); }
+  :where(.dark) .bg-yellow-50 { background-color: rgb(234 179 8 / 0.14); }
+  :where(.dark) .bg-green-50 { background-color: rgb(34 197 94 / 0.12); }
+  :where(.dark) .hover\:bg-red-50:hover,
+  :where(.dark) .hover\:bg-rose-50:hover { background-color: rgb(239 68 68 / 0.15); }
+  :where(.dark) .border-red-100,
+  :where(.dark) .border-rose-200 { border-color: rgb(239 68 68 / 0.3); }
+  :where(.dark) .border-orange-100,
+  :where(.dark) .border-orange-200 { border-color: rgb(249 115 22 / 0.35); }
+  :where(.dark) .border-amber-200 { border-color: rgb(245 158 11 / 0.4); }
+  :where(.dark) .border-yellow-100 { border-color: rgb(234 179 8 / 0.3); }
+  :where(.dark) .border-green-100 { border-color: rgb(34 197 94 / 0.3); }
+  :where(.dark) .text-red-600,
+  :where(.dark) .text-red-700 { color: rgb(248 113 113); }
+  :where(.dark) .text-rose-700 { color: rgb(251 113 133); }
+  :where(.dark) .text-orange-600 { color: rgb(251 146 60); }
+  :where(.dark) .text-amber-600,
+  :where(.dark) .text-amber-800 { color: rgb(251 191 36); }
+  :where(.dark) .text-yellow-600,
+  :where(.dark) .text-yellow-800 { color: rgb(250 204 21); }
+  :where(.dark) .text-green-600,
+  :where(.dark) .text-green-700 { color: rgb(74 222 128); }
+}
 .dark input,
 .dark textarea,
 .dark select { color: rgb(241 245 249); }
