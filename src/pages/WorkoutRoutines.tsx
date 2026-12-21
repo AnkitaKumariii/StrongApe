@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { Link } from "react-router-dom"
 import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import TextType from "@/components/ui/TextType"
@@ -7,11 +6,11 @@ import { Card, CardContent } from "@/components/ui/card"
 import { CanvasText } from "@/components/ui/canvas-text"
 import { api } from "@/lib/api"
 import { useAuth } from "@/context/AuthContext"
+import { FitnessProfileSetup } from "@/components/domain/FitnessProfileSetup"
 import {
   Dumbbell,
   Loader2,
   AlertCircle,
-  Target,
   Sparkles,
   ChevronDown,
   ChevronUp,
@@ -42,13 +41,6 @@ interface WorkoutRoutinesResponse {
   success: boolean
   workout_plan: DailyWorkout[]
   error?: string
-}
-
-const GOAL_LABELS: Record<string, string> = {
-  muscle: "Build Muscle",
-  weight: "Lose Weight",
-  endurance: "Improve Endurance",
-  health: "General Health",
 }
 
 function ExerciseList({ exercises, showSets }: { exercises: Exercise[]; showSets?: boolean }) {
@@ -191,52 +183,17 @@ export function WorkoutRoutines() {
           />
         </div>
 
-        {!hasProfile ? (
-          <Card className="border-slate-200 shadow-sm">
-            <CardContent className="p-8 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4 border border-primary/20">
-                <Target className="w-7 h-7 text-primary" />
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 mb-2">Fitness Profile Required</h2>
-              <p className="text-slate-500 font-medium mb-6">
-                Complete your fitness profile on the dashboard so we can tailor workouts to your goals,
-                body metrics, and dietary habits.
-              </p>
-              <Button asChild className="rounded-full font-bold shadow-lg shadow-primary/20">
-                <Link to="/">Go to Dashboard</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
+        {/* The fitness profile form lives here (it used to sit on the homepage). */}
+        <FitnessProfileSetup />
+
+        {hasProfile && (
           <>
             <Card className="border-slate-200 shadow-sm mb-6">
               <CardContent className="p-6 md:p-8">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                    <Target className="w-5 h-5 text-primary" />
-                  </div>
-                  <h2 className="text-xl font-bold text-slate-900">Your Fitness Profile</h2>
-                </div>
-                <p className="text-slate-500 text-sm font-medium mb-4">
-                  Your workout plan will be generated using the profile you saved on the dashboard.
+                <h2 className="text-xl font-bold text-slate-900">Your AI workout plan</h2>
+                <p className="text-slate-500 text-sm font-medium mt-1">
+                  Built from the fitness profile above. Edit the profile any time to change it.
                 </p>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <p className="text-xs font-bold text-slate-400 uppercase">Goal</p>
-                    <p className="font-bold text-slate-900 mt-1">
-                      {GOAL_LABELS[fitnessProfile.primaryGoal ?? ""] || fitnessProfile.primaryGoal}
-                    </p>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <p className="text-xs font-bold text-slate-400 uppercase">Weight</p>
-                    <p className="font-bold text-slate-900 mt-1">{fitnessProfile.weight} kg</p>
-                  </div>
-                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <p className="text-xs font-bold text-slate-400 uppercase">Height</p>
-                    <p className="font-bold text-slate-900 mt-1">{fitnessProfile.height} cm</p>
-                  </div>
-                </div>
-
                 <Button
                   onClick={handleGenerate}
                   disabled={loading}
