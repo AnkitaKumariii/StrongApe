@@ -156,6 +156,7 @@ class GymService:
                 "current_streak": u.active_streak,
                 "gym_name": u.gym_name,
                 "is_me": u.id == me.id,
+                "is_demo": (u.settings or {}).get("demo") is True,
             })
         members = members[:MAX_MEMBERS_SHOWN]
         visible_count = sum(1 for m in members if not (m["is_me"] and _is_private(me)))

@@ -45,6 +45,8 @@ class GymMember(BaseModel):
     current_streak: int
     gym_name: Optional[str] = None
     is_me: bool = False
+    # Example athlete from the demo data: can't be messaged.
+    is_demo: bool = False
 
 
 class GymDetail(GymOut):

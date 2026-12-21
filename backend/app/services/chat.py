@@ -20,8 +20,12 @@ class ChatService:
             
         # Check if user 2 exists
         u2_check = await db.execute(select(User).where(User.id == user_id_2))
-        if not u2_check.scalars().first():
+        recipient = u2_check.scalars().first()
+        if not recipient:
             raise NotFoundException("Recipient user not found")
+        if (recipient.settings or {}).get("demo") is True:
+            # Example athletes added by the demo data can't read or reply.
+            raise BadRequestException("This is an example profile, so it can't receive messages")
             
         # Find if a thread already exists with exactly these two participants
         # We can find thread IDs where participant is user_id_1, then check if same thread has user_id_2

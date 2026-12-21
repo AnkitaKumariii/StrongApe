@@ -140,3 +140,21 @@ async def test_demo_seed_is_idempotent_and_removable(db, client: AsyncClient):
     assert (await db.execute(select(Community).where(Community.name == "Sunrise Runners"))).scalars().first() is None
     await db.delete(real)
     await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_demo_athletes_are_marked_and_cannot_be_messaged(client: AsyncClient, db):
+    _, a = await _user(client, "msg")
+    gym_id = await _gym(client, a, f"Demo Gym {uuid.uuid4().hex[:6]}")
+    demo = User(email=f"d{uuid.uuid4().hex[:6]}@{DEMO_EMAIL_DOMAIN}", username=f"demo{uuid.uuid4().hex[:6]}",
+                full_name="Demo Person", hashed_password="x", gym_id=gym_id, settings={"demo": True})
+    db.add(demo)
+    await db.commit()
+    await client.put("/api/users/me/gym", json={"gym_id": gym_id}, headers=a)
+
+    members = (await client.get(f"/api/gyms/{gym_id}", headers=a)).json()["members"]
+    assert {m["id"]: m["is_demo"] for m in members}[demo.id] is True
+    res = await client.post(f"/api/chats/threads?recipient_id={demo.id}", headers=a)
+    assert res.status_code == 400
+    await db.delete(demo)
+    await db.commit()

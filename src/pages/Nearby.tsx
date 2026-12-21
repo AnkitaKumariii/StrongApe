@@ -32,6 +32,8 @@ interface GymMember {
   current_streak: number
   gym_name: string | null
   is_me: boolean
+  /** Example athlete from the demo data. Can't be messaged. */
+  is_demo: boolean
 }
 
 interface GymDetail extends Gym {
@@ -213,7 +215,7 @@ export function Nearby() {
             {mates.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {mates.slice(0, 6).map((m) => (
-                  <MemberRow key={m.id} member={m} onOpen={() => setProfile(m)} onMessage={() => message(m)} />
+                  <MemberRow key={m.id} member={m} onOpen={() => setProfile(m)} onMessage={m.is_demo ? undefined : () => message(m)} />
                 ))}
               </div>
             ) : (
@@ -353,7 +355,7 @@ export function Nearby() {
           ) : openGym && openGym.members.length > 0 ? (
             <div className="flex flex-col gap-2">
               {openGym.members.map((m) => (
-                <MemberRow key={m.id} member={m} onOpen={() => setProfile(m)} onMessage={m.is_me ? undefined : () => message(m)} />
+                <MemberRow key={m.id} member={m} onOpen={() => setProfile(m)} onMessage={m.is_me || m.is_demo ? undefined : () => message(m)} />
               ))}
             </div>
           ) : (
@@ -390,7 +392,12 @@ export function Nearby() {
                   <Dumbbell className="w-4 h-4" aria-hidden="true" /> {profile.gym_name}
                 </div>
               )}
-              {!profile.is_me && (
+              {profile.is_demo && (
+                <p className="text-xs text-slate-500 font-medium text-center">
+                  This is an example profile to show how StrongApe looks. It can't receive messages.
+                </p>
+              )}
+              {!profile.is_me && !profile.is_demo && (
                 <Button className="w-full rounded-full font-bold mt-2 gap-2" onClick={() => message(profile)}>
                   <MessageSquare className="w-4 h-4" aria-hidden="true" /> Message {(profile.full_name || profile.username).split(" ")[0]}
                 </Button>
@@ -463,6 +470,9 @@ function MemberRow({ member, onOpen, onMessage }: { member: GymMember; onOpen: (
         <span className="min-w-0">
           <span className="block font-bold text-slate-900 truncate">
             {member.full_name || member.username}{member.is_me && " (you)"}
+            {member.is_demo && (
+              <span className="ml-2 align-middle rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500">Example</span>
+            )}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
             Level {member.level}

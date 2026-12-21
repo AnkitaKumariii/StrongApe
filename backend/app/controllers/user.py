@@ -155,6 +155,7 @@ class UserController:
                 "gym_name": u.gym_name,
                 # Same gym, so no distance; kept for older clients that read it.
                 "distance_km": 0,
+                "is_demo": (u.settings or {}).get("demo") is True,
             }
             for u in mates
         ]

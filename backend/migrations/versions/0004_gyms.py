@@ -1,4 +1,6 @@
-"""Gyms for Nearby Apes, and users.gym_id
+"""Gyms for Nearby Apes, and users.gym_id; clear saved user locations
+
+Nearby now works from gyms, so the locations saved by the old Nearby are deleted.
 
 Revision ID: 0004
 Revises: 0003
@@ -48,6 +50,14 @@ def upgrade() -> None:
             batch_op.add_column(sa.Column('gym_id', sa.Integer(), nullable=True))
             batch_op.create_index('ix_users_gym_id', ['gym_id'], unique=False)
             batch_op.create_foreign_key('fk_users_gym_id_gyms', 'gyms', ['gym_id'], ['id'], ondelete='SET NULL')
+
+    # Nothing reads these any more; don't keep anyone's position around.
+    location_columns = ['location_lat', 'location_lon']
+    if _has_column('users', 'location_updated_at'):
+        location_columns.append('location_updated_at')
+    op.execute(sa.text(
+        "UPDATE users SET " + ", ".join(f"{c} = NULL" for c in location_columns)
+    ))
 
 
 def downgrade() -> None:
