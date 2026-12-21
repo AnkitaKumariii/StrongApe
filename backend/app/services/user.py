@@ -4,7 +4,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.future import select
 from app.models.user import User
-from app.schemas.user import UserCreate, UserProfileUpdate
+from app.schemas.user import USER_EDITABLE_SETTINGS, UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash
 from app.core.errors import BadRequestException
 
@@ -75,7 +75,10 @@ class UserService:
                     continue
                 # Only user-editable keys reach here (the schema forbids others);
                 # server-owned keys already in settings are preserved.
-                changes = {k: v for k, v in value.items() if v is not None}
+                changes = {
+                    k: v for k, v in value.items()
+                    if v is not None and k in USER_EDITABLE_SETTINGS
+                }
                 current_settings = dict(db_user.settings or {})
                 db_user.settings = {**current_settings, **changes}
             elif value is None and field in UserService._NON_NULLABLE_PROFILE_FIELDS:

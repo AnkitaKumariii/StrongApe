@@ -112,7 +112,8 @@ function WorkoutDayCard({ workout }: { workout: DailyWorkout }) {
 }
 
 export function WorkoutRoutines() {
-  const { user } = useAuth()
+  const { user, setIsLoginOpen } = useAuth()
+  const isGuest = !user || user.id === 0
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [workoutPlan, setWorkoutPlan] = useState<DailyWorkout[] | null>(null)
@@ -184,9 +185,25 @@ export function WorkoutRoutines() {
         </div>
 
         {/* The fitness profile form lives here (it used to sit on the homepage). */}
-        <FitnessProfileSetup />
+        {isGuest ? (
+          // Saving a profile needs an account, so guests get a sign-in prompt
+          // instead of a form that fails with "Not authenticated" at the end.
+          <Card className="border-slate-200 shadow-sm mb-6">
+            <CardContent className="p-6 md:p-8 text-center">
+              <h2 className="text-xl font-bold text-slate-900">Sign in to get your plan</h2>
+              <p className="text-slate-500 text-sm font-medium mt-1">
+                Your workout plan is built from your fitness profile, which is saved to your account.
+              </p>
+              <Button className="mt-6 rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>
+                Sign in
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <FitnessProfileSetup />
+        )}
 
-        {hasProfile && (
+        {!isGuest && hasProfile && (
           <>
             <Card className="border-slate-200 shadow-sm mb-6">
               <CardContent className="p-6 md:p-8">

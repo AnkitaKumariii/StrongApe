@@ -113,9 +113,9 @@
 
   /* Light gradient stops (e.g. the top-3 rows on the Leaderboard) turned into
      pale cards with near-white text on them. Use faint tints instead. */
-  :where(.dark) .from-white,
+  /* from-white / to-slate-50 are left alone: their only user (the sidebar dock)
+     has its own dark: colours, which these remaps would override. */
   :where(.dark) .from-slate-50 { --tw-gradient-from: rgb(148 163 184 / 0.12); }
-  :where(.dark) .to-slate-50 { --tw-gradient-to: rgb(2 6 23); }
   :where(.dark) .from-amber-50\/30 { --tw-gradient-from: rgb(245 158 11 / 0.14); }
   :where(.dark) .from-orange-50\/20 { --tw-gradient-from: rgb(249 115 22 / 0.12); }
 
@@ -146,6 +146,11 @@
   :where(.dark) .text-yellow-800 { color: rgb(250 204 21); }
   :where(.dark) .text-green-600,
   :where(.dark) .text-green-700 { color: rgb(74 222 128); }
+  :where(.dark) .hover\:text-red-700:hover { color: rgb(252 165 165); }
+
+  /* The brand blue (#0068f9) is only about 4:1 on dark cards, too faint for small
+     text. Use a lighter blue for blue text in dark mode (6.4 to 7.9:1). */
+  :where(.dark) .text-primary { color: rgb(96 165 250); }
 }
 .dark input,
 .dark textarea,

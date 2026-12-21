@@ -26,10 +26,13 @@ async def list_gyms(
 ):
     if (lat is None) != (lon is None):
         lat = lon = None
+    if lat is not None:
+        # About 1 km is plenty for "closest first"; don't work with an exact position.
+        lat, lon = round(lat, 2), round(lon, 2)
     return await GymService.list_gyms(db, current_user, q=q, city=city, lat=lat, lon=lon, limit=limit)
 
 
-@router.get("/cities", response_model=List[str])
+@router.get("/cities", response_model=List[str], dependencies=[limit_by_user("gym_cities", 300, 3600)])
 async def list_cities(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

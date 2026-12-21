@@ -10,6 +10,7 @@ Turn it off with SEED_DEMO_DATA=false. Remove every demo item with
 import logging
 import secrets
 from datetime import date, datetime, timedelta, timezone
+from typing import Optional
 
 from sqlalchemy import delete, or_
 from sqlalchemy.exc import IntegrityError
@@ -27,7 +28,7 @@ from app.services.xp import XP_PER_LEVEL
 logger = logging.getLogger(__name__)
 
 # Demo accounts use the reserved example.com domain, so no real person can own them.
-DEMO_EMAIL_DOMAIN = "demo.example.com"
+from app.schemas.user import DEMO_EMAIL_DOMAIN  # noqa: E402  (reserved: registration refuses it)
 DEMO_SETTING = "demo"
 
 # (name, area, city, latitude, longitude). Made-up gym names at rough neighbourhood centres.
@@ -116,6 +117,8 @@ DEMO_CHALLENGES = [
      [(17, 13), (15, 9), (3, 14), (23, 1)]),
 ]
 
+_DEMO_CHALLENGE_TEXT = {c[0]: c[1] for c in DEMO_CHALLENGES}
+
 DEFAULT_CHALLENGE_PARTICIPANTS = {
     "7-Day Kickstart": [(21, 5), (22, 3), (20, 6), (23, 1)],
     "14-Day Momentum": [(12, 9), (14, 11), (16, 4)],
@@ -141,8 +144,26 @@ def _demo_email(username: str) -> str:
     return f"{username}@{DEMO_EMAIL_DOMAIN}"
 
 
-def _is_demo_user():
-    return User.email.like(f"%@{DEMO_EMAIL_DOMAIN}")
+def _is_demo(user: Optional[User]) -> bool:
+    """A demo athlete has the reserved email domain AND the demo flag the seed sets.
+    Registration refuses that domain, so a real account can't be mistaken for one."""
+    return (
+        user is not None
+        and user.email.endswith(f"@{DEMO_EMAIL_DOMAIN}")
+        and (user.settings or {}).get(DEMO_SETTING) is True
+    )
+
+
+async def _demo_user_ids(db: AsyncSession) -> list:
+    rows = (await db.execute(
+        select(User).where(User.email.like(f"%@{DEMO_EMAIL_DOMAIN}"))
+    )).scalars().all()
+    return [u.id for u in rows if _is_demo(u)]
+
+
+def _seeded_challenge(challenge: Challenge) -> bool:
+    """True only for a challenge the seed itself made (same text, no creator)."""
+    return challenge.creator_id is None and challenge.description == _DEMO_CHALLENGE_TEXT.get(challenge.title)
 
 
 async def _seed_gyms(db: AsyncSession) -> list:
@@ -176,7 +197,7 @@ async def _seed_users(db: AsyncSession, gyms: list) -> list:
         user = existing.get(username)
         if user is not None:
             # A real person already has this username: leave them alone.
-            users.append(user if user.email.endswith(f"@{DEMO_EMAIL_DOMAIN}") else None)
+            users.append(user if _is_demo(user) else None)
             continue
         if locked_hash is None:
             locked_hash = get_password_hash(secrets.token_urlsafe(32))
@@ -240,6 +261,8 @@ async def _seed_challenges(db: AsyncSession, users: list) -> None:
                                   xp_reward=xp, is_global=True)
             db.add(challenge)
             await db.flush()
+        elif not _seeded_challenge(challenge):
+            continue  # a real user's challenge with the same title: leave it alone
         await _add_participants(db, challenge, users, participants)
 
     for title, participants in DEFAULT_CHALLENGE_PARTICIPANTS.items():
@@ -249,7 +272,7 @@ async def _seed_challenges(db: AsyncSession, users: list) -> None:
 
 
 async def _seed_posts(db: AsyncSession, users: list) -> None:
-    demo_ids = [u.id for u in users if u is not None and u.email.endswith(f"@{DEMO_EMAIL_DOMAIN}")]
+    demo_ids = [u.id for u in users if _is_demo(u)]
     if not demo_ids:
         return
     has_posts = (await db.execute(select(Post.id).where(Post.user_id.in_(demo_ids)).limit(1))).first()
@@ -278,8 +301,10 @@ async def seed_demo_data(db: AsyncSession) -> None:
         await _seed_posts(db, users)
         await db.commit()
     except IntegrityError:
-        # Another worker seeded at the same moment; its data is as good as ours.
+        # Usually another worker seeding at the same moment. Logged in case it's
+        # something else (like a demo username clash) that would repeat every start.
         await db.rollback()
+        logger.info("Demo data not added (already being added, or a name clash)", exc_info=True)
     except Exception:
         await db.rollback()
         logger.exception("Could not add demo data")
@@ -289,31 +314,39 @@ async def remove_demo_data(db: AsyncSession) -> dict:
     """Delete demo athletes (their posts, memberships and challenge progress go with them),
     and the demo communities, challenges and gyms that no real user is part of."""
     removed = {}
-    demo_ids = list((await db.execute(select(User.id).where(_is_demo_user()))).scalars().all())
+    demo_ids = await _demo_user_ids(db)
     if demo_ids:
         for model in (Post, CommunityMember, UserChallenge):
             await db.execute(delete(model).where(model.user_id.in_(demo_ids)))
         await db.execute(delete(User).where(User.id.in_(demo_ids)))
     removed["users"] = len(demo_ids)
 
-    names = [c[0] for c in DEMO_COMMUNITIES]
+    # Only what the seed itself made: same name AND same text, and nobody left in it.
+    # A real community or challenge that happens to share a name is never deleted.
     empty_communities = select(Community.id).where(
-        Community.name.in_(names) & ~Community.id.in_(select(CommunityMember.community_id))
+        or_(*[(Community.name == c[0]) & (Community.description == c[2]) for c in DEMO_COMMUNITIES])
+        & ~Community.id.in_(select(CommunityMember.community_id))
     )
     res = await db.execute(delete(Community).where(Community.id.in_(empty_communities)))
     removed["communities"] = res.rowcount or 0
 
-    titles = [c[0] for c in DEMO_CHALLENGES]
     empty_challenges = select(Challenge.id).where(
-        Challenge.title.in_(titles) & ~Challenge.id.in_(select(UserChallenge.challenge_id))
+        or_(*[(Challenge.title == c[0]) & (Challenge.description == c[1]) for c in DEMO_CHALLENGES])
+        & Challenge.creator_id.is_(None)
+        & ~Challenge.id.in_(select(UserChallenge.challenge_id))
     )
     res = await db.execute(delete(Challenge).where(Challenge.id.in_(empty_challenges)))
     removed["challenges"] = res.rowcount or 0
 
-    gym_keys = [(g[0].lower(), g[2].lower()) for g in DEMO_GYMS]
+    # Seeded gyms carry the seed's exact area and coordinates and no address.
     used = select(User.gym_id).where(User.gym_id.isnot(None))
     res = await db.execute(delete(Gym).where(
-        or_(*[(Gym.name_key == n) & (Gym.city_key == c) for n, c in gym_keys]) & ~Gym.id.in_(used)
+        or_(*[
+            (Gym.name_key == name.lower()) & (Gym.city_key == city.lower()) & (Gym.area == area)
+            & (Gym.latitude == lat) & (Gym.longitude == lon)
+            for name, area, city, lat, lon in DEMO_GYMS
+        ])
+        & Gym.address.is_(None) & ~Gym.id.in_(used)
     ))
     removed["gyms"] = res.rowcount or 0
     await db.commit()
