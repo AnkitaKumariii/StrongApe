@@ -15,6 +15,38 @@ export class APIError extends Error {
   }
 }
 
+/**
+ * The backend runs on Render's free plan, which sleeps after 15 idle minutes and
+ * takes up to about a minute to wake. While it wakes, requests fail with a network
+ * error ("Failed to fetch") or a 502/503/504. Reads are safe to repeat, so GETs are
+ * retried for up to about 75 seconds before giving up. Writes are not retried.
+ */
+const WAKE_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 15000, 15000, 15000];
+const WAKING_STATUSES = new Set([502, 503, 504]);
+export const SERVER_WAKING_MESSAGE =
+  "The server is waking up. This can take up to a minute, please try again shortly.";
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchWithWakeRetry(url: string, init: RequestInit): Promise<Response> {
+  const method = (init.method || "GET").toUpperCase();
+  const retries = method === "GET" ? WAKE_RETRY_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch(url, init);
+      if (!WAKING_STATUSES.has(response.status) || attempt >= retries.length) {
+        return response;
+      }
+    } catch (err) {
+      if (init.signal?.aborted) throw err;
+      if (attempt >= retries.length) {
+        throw new APIError(SERVER_WAKING_MESSAGE, 0, null);
+      }
+    }
+    await sleep(retries[attempt]);
+  }
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {}
@@ -36,7 +68,7 @@ async function request<T>(
     headers["Content-Type"] = "application/json";
   }
 
-  const response = await fetch(`${BASE_URL}${path}`, {
+  const response = await fetchWithWakeRetry(`${BASE_URL}${path}`, {
     ...options,
     headers,
   });
