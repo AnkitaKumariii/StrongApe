@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, lazy } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Layout } from "@/components/layout/Layout"
+import { ShuffleHero } from "@/components/ui/shuffle-hero"
+import { LazySection } from "@/components/ui/lazy-section"
 import { XPProgress } from "@/components/domain/XPProgress"
 import { PostCarousel } from "@/components/domain/PostCarousel"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -9,11 +11,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Link, useNavigate } from "react-router-dom"
-import { Activity, Flame, Image as ImageIcon, ListChecks, Sparkles, ArrowRight, Dumbbell } from "lucide-react"
+import { Activity, Flame, Image as ImageIcon, ListChecks, Sparkles, ArrowRight } from "lucide-react"
 import { useAuth } from "@/context/AuthContext"
 import { api, errorMessage } from "@/lib/api"
 import { useLoader } from "@/lib/useLoader"
 import { localDateISO } from "@/lib/utils"
+
+// The feature previews (and gsap, which they use) load only when scrolled near.
+const ApeGallery = lazy(() => import("@/components/domain/ApeGallery").then((m) => ({ default: m.ApeGallery })))
+const WorkoutGallery = lazy(() => import("@/components/domain/WorkoutGallery").then((m) => ({ default: m.WorkoutGallery })))
 
 function PostSkeleton() {
   return (
@@ -74,63 +80,13 @@ function formatTimeAgo(dateStr: string) {
   return `${diffDays}d ago`;
 }
 
-function DashboardHero({
-  isGuest,
-  username,
-  streak,
-  level,
-  currentXP,
-  maxXP,
-  onLogWorkout,
-  onSignIn,
-}: {
-  isGuest: boolean
-  username?: string
-  streak: number
-  level: number
-  currentXP: number
-  maxXP: number
-  onLogWorkout: () => void
-  onSignIn: () => void
-}) {
-  if (isGuest) {
-    return (
-      <section className="max-w-2xl mx-auto text-center py-16 md:py-24">
-        <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-6">
-          <Dumbbell className="w-7 h-7 text-primary" />
-        </div>
-        <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight mb-4">
-          Welcome to StrongApe.
-        </h1>
-        <p className="text-base md:text-lg text-slate-500 font-medium mb-8">
-          Log your workouts, keep your streak alive and train with apes at your gym.
-        </p>
-        <Button onClick={onSignIn} className="rounded-full font-bold px-8 h-12 text-base shadow-lg shadow-primary/20">
-          Sign in to get started
-        </Button>
-      </section>
-    )
-  }
-
+function ProgressCard({ streak, level, currentXP, maxXP }: { streak: number; level: number; currentXP: number; maxXP: number }) {
   return (
-    <section className="max-w-2xl mx-auto w-full bg-white border border-slate-200 rounded-3xl p-6 md:p-8 shadow-sm mb-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight truncate">
-            Welcome back, {username || "Ape"}.
-          </h1>
-          <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-500 mt-1">
-            <Flame className="w-4 h-4 text-orange-500" />
-            {streak > 0 ? `${streak}-day streak. Keep it going!` : "Log a workout today to start a streak."}
-          </p>
-        </div>
-        <Button
-          onClick={onLogWorkout}
-          className="rounded-full font-bold px-6 h-11 shadow-lg shadow-primary/20 shrink-0"
-        >
-          Log today's workout
-        </Button>
-      </div>
+    <section className="max-w-2xl mx-auto w-full bg-white border border-slate-200 rounded-3xl p-6 shadow-sm mb-8">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-slate-500 mb-4">
+        <Flame className="w-4 h-4 text-orange-500" />
+        {streak > 0 ? `${streak}-day streak. Keep it going!` : "Log a workout today to start a streak."}
+      </p>
       <XPProgress currentXP={currentXP} maxXP={maxXP} level={level} />
     </section>
   )
@@ -311,16 +267,42 @@ export function Dashboard() {
       )}
 
 
-      <DashboardHero
+      <ShuffleHero
+        username={user?.username}
         isGuest={isGuest}
-        username={user?.full_name || user?.username}
-        streak={user?.current_streak || 0}
-        level={level}
-        currentXP={currentXP}
-        maxXP={maxXP}
-        onLogWorkout={() => { setLogError(""); setIsLogWorkoutOpen(true); }}
-        onSignIn={() => setIsLoginOpen(true)}
+        onLogWorkoutClick={() => {
+          if (isGuest) {
+            setIsLoginOpen(true);
+            return;
+          }
+          setLogError("");
+          setIsLogWorkoutOpen(true);
+        }}
       />
+
+      {!isGuest && (
+        <ProgressCard streak={user?.current_streak || 0} level={level} currentXP={currentXP} maxXP={maxXP} />
+      )}
+
+      {/* Feature previews: AI Workout Routines and the AI Food Scanner */}
+      <div className="bg-white rounded-3xl p-8 mb-12 shadow-lg border border-slate-200">
+        <div className="text-center mb-8">
+          <h2 className="text-2xl font-black text-slate-900 mb-2 tracking-tight">
+            Everything You Need for <span className="text-primary">Fitness Success</span>
+          </h2>
+          <p className="text-sm text-slate-500 max-w-xl mx-auto font-medium">
+            AI workout plans built around your goals, and a food scanner that tells you what's on your plate.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-2 gap-4">
+          <LazySection minHeight={320}>
+            <WorkoutGallery />
+          </LazySection>
+          <LazySection minHeight={320}>
+            <ApeGallery />
+          </LazySection>
+        </div>
+      </div>
 
       {!isGuest && !user?.settings?.fitness_profile && (
         <Link
