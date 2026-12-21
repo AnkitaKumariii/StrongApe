@@ -57,3 +57,29 @@ async def test_migrations_on_database_made_by_old_create_all(tmp_path):
         # Existing data is untouched.
         assert (await conn.execute(text("select username from users"))).scalar() == "keepme"
     await eng.dispose()
+
+
+@pytest.mark.asyncio
+async def test_gym_migration_clears_saved_locations(tmp_path):
+    from alembic import command
+    from app.core.migrations import _alembic_config
+
+    eng = create_async_engine(f"sqlite+aiosqlite:///{tmp_path / 'loc.db'}")
+
+    def _upgrade_to(conn, rev):
+        command.upgrade(_alembic_config(conn), rev)
+
+    async with eng.begin() as conn:
+        await conn.run_sync(_upgrade_to, "0003")
+        await conn.execute(text(
+            "INSERT INTO users (email, username, hashed_password, full_name, level, xp, current_streak, settings, is_active, "
+            "location_lat, location_lon, location_updated_at) "
+            "VALUES ('l@b.c', 'located', 'x', 'L', 1, 0, 0, '{}', 1, 12.34, 56.78, CURRENT_TIMESTAMP)"
+        ))
+    await run_migrations(eng)
+    async with eng.connect() as conn:
+        row = (await conn.execute(text(
+            "select location_lat, location_lon, location_updated_at, username from users"
+        ))).one()
+    assert row == (None, None, None, "located")
+    await eng.dispose()

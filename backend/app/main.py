@@ -17,6 +17,7 @@ from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.migrations import run_migrations
 from app.services.challenge import ChallengeService
+from app.services.demo_seed import seed_demo_data
 from app.core.errors import register_error_handlers
 from app.routes.api import api_router
 from app.routes.ws_chats import ws_router
@@ -43,6 +44,8 @@ async def lifespan(_app: FastAPI):
         await run_migrations()
         async with AsyncSessionLocal() as db:
             await ChallengeService.ensure_default_challenges(db)
+            if settings.SEED_DEMO_DATA:
+                await seed_demo_data(db)
     except Exception as exc:
         # Don't log DATABASE_URL: it contains the database password.
         logger.error(

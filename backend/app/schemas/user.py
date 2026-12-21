@@ -94,9 +94,8 @@ class UserLogin(BaseModel):
 
 class UserProfileUpdate(BaseModel):
     full_name: Optional[str] = Field(None, min_length=1, max_length=100)
-    gym_name: Optional[str] = Field(None, max_length=100)
-    location_lat: Optional[float] = Field(None, ge=-90, le=90, allow_inf_nan=False)
-    location_lon: Optional[float] = Field(None, ge=-180, le=180, allow_inf_nan=False)
+    # The gym is chosen on Nearby Apes (PUT /api/users/me/gym). Location is no longer
+    # collected, so old clients sending gym_name/location_lat/location_lon are ignored.
     settings: Optional[UserSettingsUpdate] = None
     avatar_url: Optional[str] = None
 
@@ -114,8 +113,7 @@ class UserOut(UserBase):
     current_streak: int = Field(validation_alias=AliasChoices("active_streak", "current_streak"))
     last_checkin: Optional[date] = None
     gym_name: Optional[str] = None
-    location_lat: Optional[float] = None
-    location_lon: Optional[float] = None
+    gym_id: Optional[int] = None
     settings: Dict[str, Any]
     created_at: datetime
 

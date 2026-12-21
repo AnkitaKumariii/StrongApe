@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, JSON, Date, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, Float, JSON, Date, DateTime, Boolean, ForeignKey
 from sqlalchemy.sql import func
 from app.core.database import Base
 from app.core.dates import streak_is_alive
@@ -19,7 +19,9 @@ class User(Base):
     current_streak = Column(Integer, default=0, nullable=False)
     last_checkin = Column(Date, nullable=True)
     
-    gym_name = Column(String, nullable=True)
+    gym_name = Column(String, nullable=True)  # copy of the chosen gym's name, for display
+    gym_id = Column(Integer, ForeignKey("gyms.id", ondelete="SET NULL"), nullable=True, index=True)
+    # No longer written or shown: Nearby works from gyms now. Kept so old rows stay readable.
     location_lat = Column(Float, nullable=True)
     location_lon = Column(Float, nullable=True)
     # When the location was last saved; Nearby ignores locations older than a week.
