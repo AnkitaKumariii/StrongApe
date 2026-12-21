@@ -124,6 +124,8 @@ class GymService:
             if _key(name) not in seen:
                 seen.add(_key(name))
                 cities.append(name)
+                if len(cities) >= 300:
+                    break
         return cities
 
     @staticmethod

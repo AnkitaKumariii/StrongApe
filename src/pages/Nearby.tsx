@@ -92,16 +92,21 @@ export function Nearby() {
     () => api.get<Gym[]>(gymsPath),
     [],
   )
-  const { data: openGym, loading: openGymLoading } = useLoader<GymDetail | null>(
+  const { data: loadedOpenGym, loading: openGymLoading } = useLoader<GymDetail | null>(
     signedIn && openGymId !== null ? `gym:${openGymId}:${user?.gym_id ?? "none"}:${token}` : null,
     () => api.get<GymDetail>(`/api/gyms/${openGymId}`),
     null,
   )
-  const { data: myGym } = useLoader<GymDetail | null>(
+  const { data: loadedMyGym } = useLoader<GymDetail | null>(
     signedIn && user?.gym_id ? `my-gym:${user.gym_id}:${token}` : null,
     () => api.get<GymDetail>(`/api/gyms/${user?.gym_id}`),
     null,
   )
+  // The loader keeps the last result while the next one loads (or if it fails), so only
+  // trust it when it is for the gym we asked for. Otherwise the dialog or "Your gym" card
+  // would show the previous gym, and "This is my gym" would join the wrong one.
+  const openGym = loadedOpenGym && loadedOpenGym.id === openGymId ? loadedOpenGym : null
+  const myGym = loadedMyGym && loadedMyGym.id === user?.gym_id ? loadedMyGym : null
 
   const sortByDistance = () => {
     setNotice("")
@@ -350,7 +355,7 @@ export function Nearby() {
               {openGym ? `${gymPlace(openGym)} · ${openGym.member_count} on StrongApe` : "Loading..."}
             </DialogDescription>
           </DialogHeader>
-          {openGymLoading ? (
+          {openGymLoading || !openGym ? (
             <div className="py-8 text-center text-slate-400 font-medium">Loading members...</div>
           ) : openGym && openGym.members.length > 0 ? (
             <div className="flex flex-col gap-2">

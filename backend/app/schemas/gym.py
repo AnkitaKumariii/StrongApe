@@ -1,11 +1,15 @@
 from typing import List, Optional
 
+import unicodedata
+
 from pydantic import BaseModel, Field, field_validator
 
 
-def _clean(value: Optional[str]) -> Optional[str]:
-    if value is None:
-        return None
+def _clean(value):
+    """Drop control and invisible characters (zero-width, bidi) and squash whitespace."""
+    if not isinstance(value, str):
+        return value
+    value = "".join(ch for ch in value if unicodedata.category(ch) not in ("Cc", "Cf"))
     return " ".join(value.split())
 
 
@@ -17,7 +21,8 @@ class GymCreate(BaseModel):
     city: str = Field(..., min_length=2, max_length=60)
     address: Optional[str] = Field(None, max_length=200)
 
-    @field_validator("name", "area", "city", "address")
+    # mode="before" so the length limits apply to the cleaned text ("   " is too short).
+    @field_validator("name", "area", "city", "address", mode="before")
     @classmethod
     def _tidy(cls, v):
         return _clean(v)

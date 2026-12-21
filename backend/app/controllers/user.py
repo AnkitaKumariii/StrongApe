@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.user import UserService
 from app.services.gym import GymService
-from app.schemas.user import UserCreate, UserLogin, UserProfileUpdate, Token, UserOut
+from app.schemas.user import DEMO_EMAIL_DOMAIN, UserCreate, UserLogin, UserProfileUpdate, Token, UserOut
 from app.core.security import (
     verify_password,
     burn_password_check,
@@ -89,6 +89,8 @@ class UserController:
         info = await UserController._verify_google_token(credential)
         email = info["email"].strip().lower()
         google_sub = str(info["sub"])
+        if email.endswith("@" + DEMO_EMAIL_DOMAIN) or email.endswith("." + DEMO_EMAIL_DOMAIN):
+            raise UnauthorizedException("This email domain is reserved")
 
         user = await UserService.get_by_email(db=db, email=email)
         if user:

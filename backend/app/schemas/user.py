@@ -1,5 +1,5 @@
 import math
-from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator
+from pydantic import AliasChoices, BaseModel, EmailStr, Field, field_validator, model_validator
 from typing import Optional, Dict, Any, List, Union
 from datetime import datetime, date
 
@@ -8,7 +8,10 @@ USERNAME_PATTERN = r"^[A-Za-z0-9_.-]+$"
 
 # Settings keys a user may change through the profile endpoint. Anything else in
 # `settings` is server-owned (for example the linked Google account id).
-USER_EDITABLE_SETTINGS = {"notifications", "privacy", "nearby_visible", "fitness_profile"}
+# Reserved for the example athletes in demo_seed.py; nobody can register with it.
+DEMO_EMAIL_DOMAIN = "demo.example.com"
+
+USER_EDITABLE_SETTINGS = {"notifications", "privacy", "fitness_profile"}
 
 _FitnessValue = Union[str, int, float, bool, List[str], None]
 
@@ -63,7 +66,8 @@ class UserSettingsUpdate(BaseModel):
 
     notifications: Optional[bool] = None
     privacy: Optional[bool] = None
-    # Opt-in for Nearby (off unless turned on). Turning it off deletes the saved location.
+    # Left over from the old location-based Nearby. Accepted so old clients don't get an
+    # error, but never saved (it isn't in USER_EDITABLE_SETTINGS).
     nearby_visible: Optional[bool] = None
     fitness_profile: Optional[FitnessProfile] = None
 
@@ -79,7 +83,10 @@ class UserCreate(UserBase):
     @field_validator("email")
     @classmethod
     def _normalise_email(cls, v: str) -> str:
-        return v.strip().lower()
+        v = v.strip().lower()
+        if v.endswith("@" + DEMO_EMAIL_DOMAIN) or v.endswith("." + DEMO_EMAIL_DOMAIN):
+            raise ValueError("This email domain is reserved")
+        return v
 
     @field_validator("password")
     @classmethod
@@ -128,6 +135,15 @@ class UserPublic(BaseModel):
     level: int
     current_streak: int = Field(validation_alias=AliasChoices("active_streak", "current_streak"))
     gym_name: Optional[str] = None
+    # Read only to apply the privacy setting below; never sent to clients.
+    settings: Optional[Dict[str, Any]] = Field(None, exclude=True)
+
+    @model_validator(mode="after")
+    def _hide_gym_when_private(self):
+        # "Hide me" also hides which gym someone trains at, wherever their name shows.
+        if (self.settings or {}).get("privacy") is True:
+            self.gym_name = None
+        return self
 
     class Config:
         from_attributes = True

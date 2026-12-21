@@ -158,3 +158,62 @@ async def test_demo_athletes_are_marked_and_cannot_be_messaged(client: AsyncClie
     assert res.status_code == 400
     await db.delete(demo)
     await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_demo_email_domain_cannot_register(client: AsyncClient):
+    name = f"dm{uuid.uuid4().hex[:8]}"
+    res = await client.post("/api/auth/register", json={
+        "email": f"{name}@{DEMO_EMAIL_DOMAIN}", "username": name, "full_name": "Not Demo",
+        "password": "correct-horse-battery",
+    })
+    assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_demo_seed_never_adopts_or_deletes_real_items(db):
+    # A real challenge and community that share a demo title/name, made before the seed runs
+    db.add(Challenge(title="Push-up Ladder", description="My own ladder", total_days=10, xp_reward=10))
+    db.add(Community(name="Sunrise Runners", category="Cardio", description="Our real club"))
+    await db.commit()
+
+    await seed_demo_data(db)
+    ch = (await db.execute(select(Challenge).where(Challenge.title == "Push-up Ladder"))).scalars().one()
+    joined = (await db.execute(select(UserChallenge).where(UserChallenge.challenge_id == ch.id))).scalars().all()
+    assert joined == []  # demo athletes were not added to the real challenge
+
+    await remove_demo_data(db)
+    assert (await db.execute(select(Challenge).where(Challenge.title == "Push-up Ladder"))).scalars().first()
+    assert (await db.execute(select(Community).where(Community.name == "Sunrise Runners"))).scalars().first()
+    for model, cond in ((Challenge, Challenge.title == "Push-up Ladder"), (Community, Community.name == "Sunrise Runners")):
+        await db.delete((await db.execute(select(model).where(cond))).scalars().one())
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_private_users_gym_is_hidden_elsewhere(client: AsyncClient):
+    me_id, me = await _user(client, "hide")
+    gym_id = await _gym(client, me, f"Hidden Gym {uuid.uuid4().hex[:6]}")
+    await client.put("/api/users/me/gym", json={"gym_id": gym_id}, headers=me)
+    board = (await client.get("/api/users/leaderboard?limit=100", headers=me)).json()
+    assert next(e for e in board if e["id"] == me_id)["gym_name"]
+    await client.patch("/api/users/me/profile", json={"settings": {"privacy": True}}, headers=me)
+    board = (await client.get("/api/users/leaderboard?limit=100", headers=me)).json()
+    entry = next(e for e in board if e["id"] == me_id)
+    assert entry["gym_name"] is None and "settings" not in entry
+
+
+@pytest.mark.asyncio
+async def test_gym_names_must_have_visible_text(client: AsyncClient):
+    _, headers = await _user(client)
+    for name in ("   ", "\u200b\u200b\u200b", "a\u202e"):
+        res = await client.post("/api/gyms", json={"name": name, "city": "Testville"}, headers=headers)
+        assert res.status_code == 422, name
+
+
+@pytest.mark.asyncio
+async def test_old_nearby_setting_is_ignored(client: AsyncClient):
+    _, headers = await _user(client)
+    res = await client.patch("/api/users/me/profile", json={"settings": {"nearby_visible": True}}, headers=headers)
+    assert res.status_code == 200
+    assert "nearby_visible" not in res.json()["settings"]
