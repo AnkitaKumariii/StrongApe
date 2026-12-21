@@ -4,7 +4,6 @@ import { Home, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Sun, 
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/context/AuthContext"
-import { MagneticDock, type DockItemData } from "@/components/ui/magnetic-dock"
 import { motion } from "framer-motion"
 import { NotificationsBell } from "./NotificationsBell"
 import { useTheme } from "@/lib/useTheme"
@@ -16,46 +15,46 @@ export function Sidebar() {
   const [isExpanded, setIsExpanded] = useState(false)
   const { theme, toggleTheme } = useTheme()
 
-  const dockItems: DockItemData[] = [
+  const navItems = [
     { 
       id: "home", 
       label: "Home", 
-      icon: <Home className="w-full h-full" />, 
+      icon: Home, 
       onClick: () => navigate("/"),
       isActive: location.pathname === "/"
     },
     { 
       id: "communities", 
       label: "Communities", 
-      icon: <Users className="w-full h-full" />, 
+      icon: Users, 
       onClick: () => navigate("/communities"),
       isActive: location.pathname === "/communities"
     },
     { 
       id: "nearby", 
       label: "Nearby Apes", 
-      icon: <MapPin className="w-full h-full" />, 
+      icon: MapPin, 
       onClick: () => navigate("/nearby"),
       isActive: location.pathname === "/nearby"
     },
     { 
       id: "chat", 
       label: "Messages", 
-      icon: <MessageSquare className="w-full h-full" />, 
+      icon: MessageSquare, 
       onClick: () => navigate("/messages"),
       isActive: location.pathname === "/messages"
     },
     { 
       id: "leaderboard", 
       label: "Leaderboard", 
-      icon: <Award className="w-full h-full" />, 
+      icon: Award, 
       onClick: () => navigate("/leaderboard"),
       isActive: location.pathname === "/leaderboard"
     },
     {
       id: "challenges",
       label: "Challenges",
-      icon: <Target className="w-full h-full" />,
+      icon: Target,
       onClick: () => navigate("/challenges"),
       isActive: location.pathname === "/challenges"
     },
@@ -84,16 +83,25 @@ export function Sidebar() {
         {isExpanded && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="font-bold text-xl tracking-tight whitespace-nowrap">StrongApe</motion.span>}
       </div>
 
-      <nav className="flex-1 p-2 overflow-y-auto overflow-x-hidden flex flex-col">
-        <MagneticDock 
-          items={dockItems}
-          iconSize={48}
-          maxScale={1.3}
-          magneticDistance={150}
-          variant="transparent"
-          position="left"
-          isExpanded={isExpanded}
-        />
+      <nav className="flex-1 min-h-0 p-3 overflow-hidden flex flex-col gap-1">
+        {navItems.map(({ id, label, icon: Icon, onClick, isActive }) => (
+          <button
+            key={id}
+            onClick={onClick}
+            title={label}
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              "flex items-center rounded-xl h-11 [@media(max-height:620px)]:h-9 w-full shrink-0 overflow-hidden transition-colors",
+              isExpanded ? "gap-3 px-4" : "justify-center",
+              isActive
+                ? "bg-primary/10 text-primary font-semibold"
+                : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-900"
+            )}
+          >
+            <Icon className="w-5 h-5 shrink-0" />
+            {isExpanded && <span className="text-sm whitespace-nowrap">{label}</span>}
+          </button>
+        ))}
       </nav>
 
       <div className={cn("p-4 border-t border-slate-100 dark:border-slate-800 overflow-hidden flex flex-col gap-2 shrink-0")}>
