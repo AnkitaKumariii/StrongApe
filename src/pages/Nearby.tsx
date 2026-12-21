@@ -38,6 +38,7 @@ interface GymMember {
 
 interface GymDetail extends Gym {
   members: GymMember[]
+  members_hidden?: boolean
 }
 
 interface Position {
@@ -352,6 +353,12 @@ export function Nearby() {
           </DialogHeader>
           {openGymLoading ? (
             <div className="py-8 text-center text-slate-400 font-medium">Loading members...</div>
+          ) : openGym?.members_hidden ? (
+            <div className="py-6 text-center text-slate-500 font-medium">
+              {openGym.member_count > 0
+                ? "Pick this as your gym to see who trains here."
+                : "Nobody from StrongApe has picked this gym yet."}
+            </div>
           ) : openGym && openGym.members.length > 0 ? (
             <div className="flex flex-col gap-2">
               {openGym.members.map((m) => (

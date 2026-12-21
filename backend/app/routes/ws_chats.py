@@ -30,6 +30,7 @@ from sqlalchemy.future import select
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
+from app.core.errors import BadRequestException
 from app.core.security import decode_token_payload, token_is_current
 from app.models.chat import ChatThreadParticipant
 from app.models.user import User
@@ -334,6 +335,8 @@ async def websocket_chat(
                     if client_id:
                         payload["client_id"] = client_id
                     await manager.broadcast(thread_id, payload)
+                except BadRequestException as exc:
+                    await send_error(exc.message)
                 except Exception as exc:
                     logger.error("WS send_message error: %s", type(exc).__name__)
                     await send_error("Failed to send message")

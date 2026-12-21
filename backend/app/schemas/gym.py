@@ -51,6 +51,8 @@ class GymMember(BaseModel):
 
 class GymDetail(GymOut):
     members: List[GymMember] = []
+    # True when the caller isn't at this gym, so the member list is left out.
+    members_hidden: bool = False
 
 
 class MyGymUpdate(BaseModel):

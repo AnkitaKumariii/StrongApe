@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
 from app.core.migrations import run_migrations
@@ -70,6 +71,10 @@ app = FastAPI(
     openapi_url=None if settings.is_production else "/openapi.json",
     lifespan=lifespan,
 )
+
+# Reject oversized bodies (and uploads without a valid token) before they are read.
+# Added before CORS so CORS wraps it and its error replies still carry CORS headers.
+app.add_middleware(BodySizeLimitMiddleware)
 
 # CORS: explicit origin allowlist. Auth uses a bearer header, not cookies.
 app.add_middleware(

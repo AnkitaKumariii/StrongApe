@@ -27,7 +27,27 @@ class TooManyRequestsException(AppException):
                          {"retry_after_seconds": retry_after})
 
 
+_xff_samples_logged = 0
+
+
 def client_ip(request: Request) -> str:
+    """
+    The caller's address for rate limiting.
+
+    Never trusts the left of X-Forwarded-For (the client writes it). Uvicorn's
+    --forwarded-allow-ips='*' takes the left-most entry, so the raw header is read here.
+    """
+    global _xff_samples_logged
+    hops = settings.TRUSTED_PROXY_HOPS
+    forwarded = request.headers.get("x-forwarded-for")
+    if hops > 0 and forwarded:
+        entries = [e.strip() for e in forwarded.split(",") if e.strip()]
+        if _xff_samples_logged < 5:
+            # Lets the operator confirm TRUSTED_PROXY_HOPS from the logs.
+            _xff_samples_logged += 1
+            logger.info("X-Forwarded-For had %d entries (TRUSTED_PROXY_HOPS=%d)", len(entries), hops)
+        if entries:
+            return entries[-hops] if len(entries) >= hops else entries[0]
     return request.client.host if request.client else "unknown"
 
 

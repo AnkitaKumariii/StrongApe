@@ -12,6 +12,13 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+DEMO_CHAT_MESSAGE = "This is an example profile, so it can't receive messages"
+
+
+def _is_demo(user: Optional[User]) -> bool:
+    return user is not None and (user.settings or {}).get("demo") is True
+
+
 class ChatService:
     @staticmethod
     async def create_or_get_direct_thread(db: AsyncSession, user_id_1: int, user_id_2: int) -> ChatThread:
@@ -23,9 +30,10 @@ class ChatService:
         recipient = u2_check.scalars().first()
         if not recipient:
             raise NotFoundException("Recipient user not found")
-        if (recipient.settings or {}).get("demo") is True:
-            # Example athletes added by the demo data can't read or reply.
-            raise BadRequestException("This is an example profile, so it can't receive messages")
+        starter = await db.get(User, user_id_1)
+        if _is_demo(recipient) or _is_demo(starter):
+            # Example athletes added by the demo data can't read, reply or start chats.
+            raise BadRequestException(DEMO_CHAT_MESSAGE)
             
         # Find if a thread already exists with exactly these two participants
         # We can find thread IDs where participant is user_id_1, then check if same thread has user_id_2
@@ -217,6 +225,14 @@ class ChatService:
         
         if not any(p.user_id == sender_id for p in participants):
             raise ForbiddenException("You do not have access to post in this chat thread")
+
+        # Example athletes can't take part in chats, including threads opened before
+        # they were marked as examples.
+        demo_in_thread = await db.execute(
+            select(User.id, User.settings).where(User.id.in_([p.user_id for p in participants]))
+        )
+        if any((prefs or {}).get("demo") is True for _, prefs in demo_in_thread.all()):
+            raise BadRequestException(DEMO_CHAT_MESSAGE)
             
         # If any other participant is actively connected to this thread's WebSocket,
         # we can mark the message as read immediately so the UI doesn't show phantom notifications.
