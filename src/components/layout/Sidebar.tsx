@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Home, Users, MapPin, MessageSquare, Award, Target, ScanLine, Dumbbell, LogOut, LogIn, Sun, Moon } from "lucide-react"
+import { Home, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Sun, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/context/AuthContext"
@@ -58,20 +58,6 @@ export function Sidebar() {
       icon: <Target className="w-full h-full" />,
       onClick: () => navigate("/challenges"),
       isActive: location.pathname === "/challenges"
-    },
-    {
-      id: "food-scanner",
-      label: "Food Scanner",
-      icon: <ScanLine className="w-full h-full" />,
-      onClick: () => navigate("/food-scanner"),
-      isActive: location.pathname === "/food-scanner"
-    },
-    {
-      id: "workouts",
-      label: "Workout Plans",
-      icon: <Dumbbell className="w-full h-full" />,
-      onClick: () => navigate("/workout-routines"),
-      isActive: location.pathname === "/workout-routines"
     },
   ]
 

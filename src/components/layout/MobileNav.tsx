@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
-  Home, Users, LayoutGrid, MessageSquare, User, MapPin, Award, Target, ScanLine, Dumbbell,
+  Home, Users, LayoutGrid, MessageSquare, User, MapPin, Award, Target,
   Sun, Moon, LogOut, LogIn,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -21,8 +21,6 @@ const moreItems = [
   { icon: MapPin, label: "Nearby", href: "/nearby" },
   { icon: Award, label: "Leaderboard", href: "/leaderboard" },
   { icon: Target, label: "Challenges", href: "/challenges" },
-  { icon: ScanLine, label: "Food Scanner", href: "/food-scanner" },
-  { icon: Dumbbell, label: "Workout Plans", href: "/workout-routines" },
 ]
 
 /** Bottom navigation for phones; the sidebar is hidden below the md breakpoint. */
