@@ -1,5 +1,6 @@
 import { Component } from "react"
 import type { ErrorInfo, ReactNode } from "react"
+import { isStaleChunkError, reloadForNewDeploy } from "@/lib/staleChunk"
 
 interface Props {
   children: ReactNode
@@ -21,6 +22,8 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    // An old tab after a new deploy: reload to get the new files.
+    if (isStaleChunkError(error) && reloadForNewDeploy()) return
     console.error("Unexpected error while rendering:", error, info.componentStack)
   }
 
