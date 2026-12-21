@@ -75,8 +75,11 @@ async def delete_thread(
     current_user: User = Depends(get_current_user)
 ):
     result = await ChatController.delete_thread(db=db, user=current_user, thread_id=thread_id)
-    # Disconnect any sockets still open on the deleted thread so they can't
-    # receive messages if the thread id is ever reused.
+    # Close this user's open sockets on the chat; the other person keeps theirs
+    # unless the chat is now gone for everyone.
     from app.routes.ws_chats import manager
-    await manager.close_room(thread_id)
+    if result.get("removed_for_everyone"):
+        await manager.close_room(thread_id)
+    else:
+        await manager.close_user(thread_id, current_user.id)
     return result

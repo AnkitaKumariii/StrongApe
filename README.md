@@ -17,14 +17,14 @@ StrongApe is a modern, premium, and fully-featured gamified fitness social netwo
 ### 👥 Social Feed & Networking
 *   **Global Feed**: Post updates, share achievements, and check user activities.
 *   **Liking System**: Real-time toggle of post likes.
-*   **Nearby Users**: Search for other "Apes" sorted dynamically by geographic proximity.
+*   **Nearby Users**: Opt-in search for gym partners near you. Only an area of about 1 km is stored, distances are shown as ranges ("1-5 km"), the radius is capped at 50 km, and turning Nearby off deletes the saved location.
 
 ### 🏆 Tribes & Challenges
 *   **Communities**: Join fitness groups (e.g. "Powerlifters", "Yoga Club") or create your own.
 *   **Daily Challenges**: Enroll in active multi-day fitness challenges and log consecutive progress.
 
 ### 💬 Messaging
-*   **Direct Chat**: Create message threads and chat with other members with read/unread tracking.
+*   **Direct Chat**: Create message threads and chat with other members with read/unread tracking. Deleting a chat removes it only for you.
 
 ### 🥗 Nutrition & Routines
 *   **AI Food Scanner**: Leverages Gemini AI to estimate nutritional metrics (calories, protein, fats, carbs) from food descriptions.
@@ -138,6 +138,12 @@ alembic upgrade head
     npm run dev
     ```
     The frontend application will be running at `http://localhost:5173/`.
+
+#### Content Security Policy
+`vercel.json` sends a strict Content Security Policy on the live site. Its
+`connect-src` names the backend (`https://strongape-1.onrender.com` and the matching
+`wss://` address for chat). If the backend moves, update both there, or the site
+won't be able to reach it. Google sign-in hosts are already allowed.
 
 ---
 

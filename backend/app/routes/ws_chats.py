@@ -72,6 +72,22 @@ class ConnectionManager:
                 pass
         self._rooms.pop(thread_id, None)
 
+    async def close_user(self, thread_id: int, user_id: int, code: int = status.WS_1000_NORMAL_CLOSURE) -> None:
+        """Disconnect one user's sockets in a thread (they deleted the chat for themselves)."""
+        room = self._rooms.get(thread_id, [])
+        for ws, uid in list(room):
+            if uid != user_id:
+                continue
+            try:
+                await ws.close(code=code)
+            except Exception:
+                pass
+        kept = [(ws, uid) for ws, uid in room if uid != user_id]
+        if kept:
+            self._rooms[thread_id] = kept
+        else:
+            self._rooms.pop(thread_id, None)
+
     async def connect(self, websocket: WebSocket, thread_id: int, user_id: int, connection_id: str) -> None:
         await websocket.accept(subprotocol=WS_SUBPROTOCOL)
         self._rooms[thread_id].append((websocket, user_id))

@@ -32,6 +32,7 @@ class ChallengeOut(BaseModel):
     total_days: int
     xp_reward: int
     is_global: bool
+    creator_id: Optional[int] = None
     created_at: datetime
     participant_count: int
 

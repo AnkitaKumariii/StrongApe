@@ -11,7 +11,7 @@ from app.services.notification import NotificationService
 from app.models.user import User
 from app.models.post import Post
 from app.schemas.challenge import ChallengeCreate
-from app.core.errors import NotFoundException, BadRequestException
+from app.core.errors import NotFoundException, BadRequestException, ForbiddenException
 
 MAX_ACTIVE_CHALLENGES = 5
 MAX_BROWSE_RESULTS = 100
@@ -44,7 +44,7 @@ class ChallengeService:
             await db.rollback()
 
     @staticmethod
-    async def create_challenge(db: AsyncSession, obj_in: ChallengeCreate) -> Challenge:
+    async def create_challenge(db: AsyncSession, obj_in: ChallengeCreate, creator_id: int) -> Challenge:
         existing = await db.execute(select(Challenge).where(Challenge.title == obj_in.title))
         if existing.scalars().first():
             raise BadRequestException("A challenge with this title already exists")
@@ -55,6 +55,7 @@ class ChallengeService:
             total_days=obj_in.total_days,
             xp_reward=obj_in.xp_reward,
             is_global=False,
+            creator_id=creator_id,
         )
         db.add(db_ch)
         try:
@@ -97,6 +98,7 @@ class ChallengeService:
                 "total_days": ch.total_days,
                 "xp_reward": ch.xp_reward,
                 "is_global": ch.is_global,
+                "creator_id": ch.creator_id,
                 "created_at": ch.created_at,
                 "participant_count": len(ch.participants)
             })
@@ -151,6 +153,24 @@ class ChallengeService:
             .options(selectinload(UserChallenge.challenge))
         )
         return result.scalars().first()
+
+    @staticmethod
+    async def delete_challenge(db: AsyncSession, challenge_id: int, user_id: int) -> None:
+        """Creators can delete their own challenge while nobody else has joined it."""
+        challenge = (await db.execute(select(Challenge).where(Challenge.id == challenge_id))).scalars().first()
+        if not challenge:
+            raise NotFoundException("Challenge not found")
+        if challenge.is_global or challenge.creator_id != user_id:
+            raise ForbiddenException("You can only delete challenges you created")
+        others = await db.scalar(
+            select(func.count()).select_from(UserChallenge).where(
+                (UserChallenge.challenge_id == challenge_id) & (UserChallenge.user_id != user_id)
+            )
+        )
+        if others:
+            raise BadRequestException("Other people have joined this challenge, so it can't be deleted")
+        await db.delete(challenge)
+        await db.commit()
 
     @staticmethod
     async def participant_counts(db: AsyncSession, challenge_ids: List[int]) -> Dict[int, int]:

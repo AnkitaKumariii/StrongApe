@@ -67,5 +67,5 @@ class ChatController:
 
     @staticmethod
     async def delete_thread(db: AsyncSession, user: User, thread_id: int) -> dict:
-        await ChatService.delete_thread(db=db, thread_id=thread_id, user_id=user.id)
-        return {"detail": "Thread deleted successfully"}
+        removed = await ChatService.delete_thread(db=db, thread_id=thread_id, user_id=user.id)
+        return {"detail": "Thread deleted successfully", "removed_for_everyone": removed}

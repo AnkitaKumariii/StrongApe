@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/context/AuthContext"
 import { api } from "@/lib/api"
 import { useLoader } from "@/lib/useLoader"
-import { Link } from "react-router-dom"
+import { useNearbyLocation } from "@/lib/nearbyLocation"
 
 interface NearbyUser {
   id: number;
@@ -17,17 +17,24 @@ interface NearbyUser {
   level: number;
   current_streak: number;
   gym_name: string | null;
+  /** Upper bound of the distance range, for sorting only. */
   distance_km: number;
+  /** What to show, e.g. "1-5 km". Exact distances are never sent. */
+  distance_label: string;
 }
 
+const MAX_RADIUS_KM = 50;
+const DEFAULT_RADIUS_KM = 10;
+
 export function Nearby() {
-  const { user, token } = useAuth();
-  const [maxDistance, setMaxDistance] = useState(50);
+  const { token, user } = useAuth();
+  const nearby = useNearbyLocation();
+  const [maxDistance, setMaxDistance] = useState(DEFAULT_RADIUS_KM);
   // What the slider shows while dragging; only committed (and fetched) on release,
   // so one drag is one request instead of ~20 against the hourly limit.
-  const [draftDistance, setDraftDistance] = useState(50);
+  const [draftDistance, setDraftDistance] = useState(DEFAULT_RADIUS_KM);
   const navigate = useNavigate();
-  const hasLocation = user?.location_lat != null && user?.location_lon != null;
+  const hasLocation = nearby.hasLocation;
   const commitDistance = () => {
     if (draftDistance !== maxDistance) setMaxDistance(draftDistance);
   };
@@ -35,7 +42,7 @@ export function Nearby() {
 
   // Needs a signed-in user with a saved location; loads again after login or a new distance.
   const { data: nearbyUsers, loading } = useLoader<NearbyUser[]>(
-    token && hasLocation ? `nearby:${maxDistance}:${token}` : null,
+    token && hasLocation ? `nearby:${maxDistance}:${token}:${user?.location_lat}:${user?.location_lon}` : null,
     () => api.get<NearbyUser[]>(`/api/users/nearby?max_distance_km=${maxDistance}`),
     [],
   );
@@ -64,6 +71,19 @@ export function Nearby() {
           <div className="text-sm font-bold text-slate-900">
             {loading ? "Searching..." : `${nearbyUsers.length} active partners near you`}
           </div>
+          <div className="flex items-center gap-2">
+          {hasLocation && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={nearby.stop}
+              disabled={nearby.busy}
+              className="rounded-full text-slate-500"
+              title="Deletes your saved location and hides you from Nearby"
+            >
+              Stop sharing location
+            </Button>
+          )}
           <Button 
             variant="outline" 
             size="sm" 
@@ -73,6 +93,7 @@ export function Nearby() {
             <SlidersHorizontal className="w-4 h-4" />
             Range: {maxDistance} km
           </Button>
+          </div>
         </div>
 
         {showFilters && (
@@ -84,7 +105,7 @@ export function Nearby() {
                   id="nearby-radius"
                   type="range" 
                   min="5" 
-                  max="100" 
+                  max={MAX_RADIUS_KM}
                   step="5"
                   value={draftDistance} 
                   onChange={(e) => setDraftDistance(parseInt(e.target.value))}
@@ -107,13 +128,26 @@ export function Nearby() {
           <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 text-primary">
             <MapPin className="w-8 h-8" />
           </div>
-          <h3 className="font-bold text-lg text-slate-900 mb-2">Location Not Set</h3>
+          <h3 className="font-bold text-lg text-slate-900 mb-2">
+            {nearby.visible ? "Update your location" : "Turn on Nearby"}
+          </h3>
           <p className="text-slate-500 font-medium mb-6">
-            Please set your gym location and coordinates in your profile to find and match with other gym partners nearby!
+            {token
+              ? "Share your location to find gym partners near you. Only an area of about 1 km is saved, others see a distance range like \"1-5 km\", and only people who also turned Nearby on can find you. You can turn it off any time."
+              : "Sign in to find gym partners near you."}
           </p>
-          <Button asChild className="rounded-full font-bold px-8 shadow-lg shadow-primary/20">
-            <Link to="/profile">Update Profile Location</Link>
-          </Button>
+          {nearby.error && (
+            <p role="alert" className="text-sm font-bold text-red-600 mb-4">{nearby.error}</p>
+          )}
+          {token && (
+            <Button
+              onClick={nearby.share}
+              disabled={nearby.busy}
+              className="rounded-full font-bold px-8 shadow-lg shadow-primary/20"
+            >
+              {nearby.busy ? "Getting your location..." : "Share my location"}
+            </Button>
+          )}
         </Card>
       ) : nearbyUsers.length === 0 ? (
         <Card className="border-slate-200 text-center py-12 bg-slate-50/50 max-w-xl mx-auto p-6 rounded-3xl">
@@ -122,7 +156,7 @@ export function Nearby() {
           </div>
           <h3 className="font-bold text-lg text-slate-900 mb-2">No partners found</h3>
           <p className="text-slate-500 font-medium mb-6">
-            There are no other active apes within {maxDistance} km of your location. Try increasing the search range.
+            Nobody who turned on Nearby is within {maxDistance} km of you yet. Try a larger range, or check back later.
           </p>
         </Card>
       ) : (
@@ -133,7 +167,7 @@ export function Nearby() {
               name={u.full_name || u.username} 
               initials={u.full_name ? u.full_name.charAt(0).toUpperCase() : u.username.charAt(0).toUpperCase()} 
               level={u.level} 
-              distance={`${u.distance_km} km`} 
+              distance={u.distance_label} 
               tags={[u.gym_name || "Gym Athlete"]} 
               active={u.current_streak > 0} 
               onMessage={() => navigate(`/messages?with=${u.id}`)}
