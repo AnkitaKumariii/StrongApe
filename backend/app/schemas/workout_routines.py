@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel
@@ -28,3 +29,10 @@ class WorkoutRoutinesResponse(BaseModel):
     success: bool = True
     workout_plan: List[DailyWorkout] = []
     error: Optional[str] = None
+
+
+class SavedWorkoutPlan(BaseModel):
+    workout_plan: List[DailyWorkout]
+    source: str
+    note: Optional[str] = None
+    created_at: datetime

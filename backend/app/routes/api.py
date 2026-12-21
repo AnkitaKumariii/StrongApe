@@ -10,6 +10,7 @@ from app.routes.food_scanner import router as food_scanner_router
 from app.routes.workout_routines import router as workout_routines_router
 from app.routes.notifications import router as notifications_router
 from app.routes.gyms import router as gyms_router
+from app.routes.coach import router as coach_router
 
 api_router = APIRouter()
 
@@ -24,3 +25,4 @@ api_router.include_router(food_scanner_router, prefix="/food-scanner", tags=["fo
 api_router.include_router(workout_routines_router, prefix="/workout-routines", tags=["workout-routines"])
 api_router.include_router(notifications_router, prefix="/notifications", tags=["notifications"])
 api_router.include_router(gyms_router, prefix="/gyms", tags=["gyms"])
+api_router.include_router(coach_router, prefix="/coach", tags=["coach"])

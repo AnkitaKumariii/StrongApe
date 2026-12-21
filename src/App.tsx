@@ -13,6 +13,7 @@ const Challenges = lazy(() => import("@/pages/Challenges").then((m) => ({ defaul
 const PostPage = lazy(() => import("@/pages/PostPage").then((m) => ({ default: m.PostPage })))
 const Leaderboard = lazy(() => import("@/pages/Leaderboard").then((m) => ({ default: m.Leaderboard })))
 const FoodScanner = lazy(() => import("@/pages/FoodScanner").then((m) => ({ default: m.FoodScanner })))
+const Coach = lazy(() => import("@/pages/Coach").then((m) => ({ default: m.Coach })))
 const WorkoutRoutines = lazy(() =>
   import("@/pages/WorkoutRoutines").then((m) => ({ default: m.WorkoutRoutines }))
 )
@@ -43,6 +44,7 @@ function App() {
           <Route path="/posts/:id" element={<PostPage />} />
           <Route path="/food-scanner" element={<FoodScanner />} />
           <Route path="/workout-routines" element={<WorkoutRoutines />} />
+          <Route path="/coach" element={<Coach />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

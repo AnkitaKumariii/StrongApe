@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
-import { Home, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Sun, Moon } from "lucide-react"
+import { Home, Bot, Users, MapPin, MessageSquare, Award, Target, LogOut, LogIn, Sun, Moon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { useAuth } from "@/context/AuthContext"
@@ -22,6 +22,13 @@ export function Sidebar() {
       icon: Home, 
       onClick: () => navigate("/"),
       isActive: location.pathname === "/"
+    },
+    {
+      id: "coach",
+      label: "AI Coach",
+      icon: Bot,
+      onClick: () => navigate("/coach"),
+      isActive: location.pathname === "/coach"
     },
     { 
       id: "communities", 
