@@ -3,6 +3,7 @@ import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { api } from "@/lib/api"
+import { localDateISO } from "@/lib/utils"
 import { Camera, Loader2, Flame, Beef, Wheat, Droplets, AlertCircle } from "lucide-react"
 import TextType from "@/components/ui/TextType"
 import { CanvasText } from "@/components/ui/canvas-text"
@@ -59,6 +60,8 @@ export function FoodScanner() {
     try {
       const formData = new FormData()
       formData.append("image", file)
+      // Saved meals count for the user's own day (the AI coach adds them up).
+      formData.append("local_date", localDateISO())
 
       const result = await api.post<FoodScanResponse>("/api/food-scanner", formData)
 

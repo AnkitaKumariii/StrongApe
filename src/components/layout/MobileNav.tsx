@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import {
-  Home, Users, LayoutGrid, MessageSquare, User, MapPin, Award, Target,
+  Home, Bot, Users, LayoutGrid, MessageSquare, User, MapPin, Award, Target,
   Sun, Moon, LogOut, LogIn,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -18,6 +18,7 @@ const navItems = [
 ]
 
 const moreItems = [
+  { icon: Bot, label: "AI Coach", href: "/coach" },
   { icon: MapPin, label: "Nearby", href: "/nearby" },
   { icon: Award, label: "Leaderboard", href: "/leaderboard" },
   { icon: Target, label: "Challenges", href: "/challenges" },

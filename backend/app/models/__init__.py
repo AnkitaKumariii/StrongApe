@@ -7,6 +7,7 @@ from app.models.chat import ChatThread, ChatThreadParticipant, ChatMessage
 from app.models.comment import PostComment
 from app.models.notification import Notification
 from app.models.gym import Gym
+from app.models.coach import FoodLog, WorkoutPlan, CoachMessage
 
 __all__ = [
     "User",
@@ -23,4 +24,7 @@ __all__ = [
     "PostComment",
     "Notification",
     "Gym",
+    "FoodLog",
+    "WorkoutPlan",
+    "CoachMessage",
 ]

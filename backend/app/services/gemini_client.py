@@ -144,3 +144,33 @@ def generate_with_parts(parts: list[Any], *, system_instruction: str | None = No
         status_code=500,
         detail="The AI service failed to respond. Please try again later.",
     )
+
+
+def generate_content(
+    contents: list[types.Content], config: types.GenerateContentConfig
+) -> types.GenerateContentResponse:
+    """One raw model call (for tool calling), with the same model fallback as above.
+
+    Blocking: call it with asyncio.to_thread.
+    """
+    last_error: Exception | None = None
+    for model_name in model_candidates():
+        try:
+            return get_client().models.generate_content(
+                model=model_name, contents=contents, config=config
+            )
+        except Exception as exc:
+            last_error = exc
+            if is_quota_error(exc) or is_model_unavailable_error(exc):
+                logger.warning("Model %s unavailable for this call, trying next: %s", model_name, exc)
+                continue
+            logger.error("Gemini API error with %s: %s", model_name, exc)
+            raise HTTPException(
+                status_code=502,
+                detail="The AI coach failed to respond. Please try again.",
+            ) from exc
+
+    if last_error and is_quota_error(last_error):
+        raise HTTPException(status_code=429, detail=friendly_quota_message(last_error))
+    logger.error("Gemini API failed on all models: %s", last_error)
+    raise HTTPException(status_code=502, detail="The AI coach failed to respond. Please try again.")

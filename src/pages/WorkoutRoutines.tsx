@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import TextType from "@/components/ui/TextType"
@@ -35,6 +36,12 @@ interface DailyWorkout {
   warm_up: WorkoutSegment
   main_routine: WorkoutSegment
   cool_down: WorkoutSegment
+}
+
+interface SavedWorkoutPlan {
+  workout_plan: DailyWorkout[]
+  source: "generated" | "coach"
+  note: string | null
 }
 
 interface WorkoutRoutinesResponse {
@@ -117,6 +124,25 @@ export function WorkoutRoutines() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [workoutPlan, setWorkoutPlan] = useState<DailyWorkout[] | null>(null)
+  // Why the AI coach last changed the plan, if it did.
+  const [coachNote, setCoachNote] = useState<string | null>(null)
+
+  // Show the saved plan (generated here, or changed by the AI coach).
+  useEffect(() => {
+    if (isGuest) return
+    let cancelled = false
+    api
+      .get<SavedWorkoutPlan | null>("/api/workout-routines/latest")
+      .then((saved) => {
+        if (cancelled || !saved?.workout_plan?.length) return
+        setWorkoutPlan((current) => current ?? saved.workout_plan)
+        setCoachNote(saved.source === "coach" ? saved.note : null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isGuest, user?.id])
 
   const fitnessProfile = user?.settings?.fitness_profile
   const hasProfile =
@@ -129,7 +155,6 @@ export function WorkoutRoutines() {
 
   const handleGenerate = async () => {
     setError(null)
-    setWorkoutPlan(null)
     setLoading(true)
 
     try {
@@ -141,6 +166,7 @@ export function WorkoutRoutines() {
       }
 
       setWorkoutPlan(result.workout_plan)
+      setCoachNote(null)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to generate workout plan."
       setError(message)
@@ -247,25 +273,33 @@ export function WorkoutRoutines() {
               </div>
             )}
 
-            {workoutPlan && (
+          </>
+        )}
+
+        {!isGuest && workoutPlan && !loading && (
               <div className="space-y-4 mt-6">
-                <h2 className="text-lg font-bold text-slate-900">Your 3-Day Plan</h2>
+                <h2 className="text-lg font-bold text-slate-900">Your {workoutPlan.length}-Day Plan</h2>
+                {coachNote && (
+                  <p className="text-sm font-medium text-slate-600 bg-primary/5 border border-primary/20 rounded-xl p-3">
+                    Updated by your <Link to="/coach" className="text-primary font-bold underline">AI Coach</Link>: {coachNote}
+                  </p>
+                )}
                 {workoutPlan.map((day) => (
                   <WorkoutDayCard key={day.day} workout={day} />
                 ))}
-                <div className="flex justify-center pt-4">
-                  <Button
-                    variant="outline"
-                    onClick={handleGenerate}
-                    disabled={loading}
-                    className="rounded-full font-bold"
-                  >
-                    Regenerate Plan
-                  </Button>
-                </div>
+                {hasProfile && (
+                  <div className="flex justify-center pt-4">
+                    <Button
+                      variant="outline"
+                      onClick={handleGenerate}
+                      disabled={loading}
+                      className="rounded-full font-bold"
+                    >
+                      Regenerate Plan
+                    </Button>
+                  </div>
+                )}
               </div>
-            )}
-          </>
         )}
       </div>
     </Layout>
