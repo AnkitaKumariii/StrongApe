@@ -5,6 +5,7 @@ import { ShuffleHero } from "@/components/ui/shuffle-hero"
 import { LazySection } from "@/components/ui/lazy-section"
 import { XPProgress } from "@/components/domain/XPProgress"
 import { PostCarousel } from "@/components/domain/PostCarousel"
+import { CoachBuddy } from "@/components/domain/coach/CoachBuddy"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -490,6 +491,9 @@ export function Dashboard() {
           </LazySection>
         </aside>
       </div>
+
+      {/* Coach: a small floating face in the bottom left corner. */}
+      <CoachBuddy />
 
       {/* Log Workout Dialog */}
       <Dialog open={isLogWorkoutOpen} onOpenChange={setIsLogWorkoutOpen}>

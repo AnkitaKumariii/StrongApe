@@ -167,3 +167,54 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Coach, the homepage ape trainer (CoachFace.tsx) ---------- */
+.coach-face .coach-body,
+.coach-face .coach-blink,
+.coach-face .coach-twinkle,
+.coach-face .coach-zzz,
+.coach-face .coach-drip,
+.coach-face .coach-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.coach-face .coach-body { transform-origin: 50% 100%; }
+.coach-blink { animation: coach-blink 4.5s infinite; }
+.coach-bob { animation: coach-bob 3s ease-in-out infinite; }
+.coach-bob-fast { animation: coach-bob 1.1s ease-in-out infinite; }
+.coach-breathe { animation: coach-breathe 4s ease-in-out infinite; }
+.coach-bounce { animation: coach-bounce 0.9s ease-in-out infinite; }
+.coach-bounce-once { animation: coach-bounce 0.7s ease-in-out 3; }
+.coach-tilt { animation: coach-tilt 2.6s ease-in-out infinite; }
+.coach-wobble { animation: coach-wobble 1.4s ease-in-out infinite; }
+.coach-droop { animation: coach-droop 4s ease-in-out infinite; }
+.coach-think { animation: coach-think 2.4s ease-in-out infinite; }
+.coach-squish { animation: coach-squish 0.5s ease-out 1; }
+.coach-twinkle { animation: coach-twinkle 1.6s ease-in-out infinite; }
+.coach-zzz { animation: coach-zzz 2.8s ease-in-out infinite; }
+.coach-drip { animation: coach-drip 2.2s ease-in infinite; }
+.coach-dot { animation: coach-dot 1.2s ease-in-out infinite; }
+.coach-delay-1 { animation-delay: 0.35s; }
+.coach-delay-2 { animation-delay: 0.7s; }
+
+@keyframes coach-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes coach-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes coach-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03, 0.98); } }
+@keyframes coach-bounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-9px) scale(0.97, 1.04); }
+  60% { transform: translateY(0) scale(1.05, 0.95); }
+}
+@keyframes coach-tilt { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes coach-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@keyframes coach-droop { 0%, 100% { transform: translateY(2px) rotate(-2deg); } 50% { transform: translateY(3px) rotate(-3deg); } }
+@keyframes coach-think { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(-3deg); } }
+@keyframes coach-squish { 0% { transform: scale(1); } 35% { transform: scale(1.12, 0.86); } 70% { transform: scale(0.95, 1.06); } 100% { transform: scale(1); } }
+@keyframes coach-twinkle { 0%, 100% { transform: scale(0.6); opacity: 0.5; } 50% { transform: scale(1.15); opacity: 1; } }
+@keyframes coach-zzz { 0% { transform: translateY(4px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
+@keyframes coach-drip { 0% { transform: translateY(-2px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(6px); opacity: 0; } }
+@keyframes coach-dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .coach-face *, .coach-face { animation: none !important; }
+}

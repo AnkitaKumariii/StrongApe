@@ -1,6 +1,7 @@
-from typing import List
+from datetime import date
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -8,10 +9,22 @@ from app.core.dates import resolve_checkin_date
 from app.core.rate_limit import limit_by_user
 from app.models.user import User
 from app.routes.deps import get_current_user
-from app.schemas.coach import CoachActionIn, CoachChatIn, CoachChatOut, CoachMessageOut
+from app.schemas.coach import CoachActionIn, CoachChatIn, CoachChatOut, CoachMessageOut, CoachStatusOut
 from app.services import coach as coach_service
+from app.services.coach_status import coach_status
 
 router = APIRouter()
+
+
+@router.get("/status", response_model=CoachStatusOut)
+async def get_status(
+    local_date: Optional[date] = None,
+    local_hour: Optional[int] = Query(None, ge=0, le=23),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The coach character's mood and line for the homepage. No AI call."""
+    return await coach_status(db, current_user, resolve_checkin_date(local_date), local_hour)
 
 
 @router.get("/messages", response_model=List[CoachMessageOut])
