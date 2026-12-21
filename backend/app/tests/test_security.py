@@ -218,10 +218,11 @@ async def test_profile_cannot_write_server_owned_settings(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_profile_rejects_out_of_range_location(client: AsyncClient):
+async def test_profile_ignores_location(client: AsyncClient):
     _, headers = await _register_and_login(client, "loc")
-    res = await client.patch("/api/users/me/profile", json={"location_lat": 999}, headers=headers)
-    assert res.status_code == 422
+    res = await client.patch("/api/users/me/profile", json={"location_lat": 12.5}, headers=headers)
+    assert res.status_code == 200
+    assert "location_lat" not in res.json()
 
 
 @pytest.mark.asyncio
@@ -233,13 +234,6 @@ async def test_leaderboard_hides_private_fields(client: AsyncClient):
         for private in ("email", "location_lat", "location_lon", "settings", "last_checkin"):
             assert private not in entry
         assert "xp" in entry
-
-
-@pytest.mark.asyncio
-async def test_nearby_radius_is_capped(client: AsyncClient):
-    _, headers = await _register_and_login(client, "nb")
-    res = await client.get("/api/users/nearby?max_distance_km=20000", headers=headers)
-    assert res.status_code == 422
 
 
 # ── Uploads ───────────────────────────────────────────────────────────────────

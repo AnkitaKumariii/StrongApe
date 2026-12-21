@@ -40,6 +40,10 @@ class Settings(BaseSettings):
         default="http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
     )
 
+    # Add example gyms, athletes, communities, challenges and posts on start-up so the
+    # site doesn't look empty. Safe to leave on; set to false once real users arrive.
+    SEED_DEMO_DATA: bool = True
+
     # Rate limiting (requests per window, per client)
     RATE_LIMIT_ENABLED: bool = True
     

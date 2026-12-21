@@ -19,6 +19,8 @@ export interface FitnessProfile {
 
 export interface UserSettings {
   notifications?: boolean;
+  /** Hide me from gym member lists on Nearby Apes. */
+  privacy?: boolean;
   fitness_profile?: FitnessProfile;
   [key: string]: unknown;
 }
@@ -33,8 +35,7 @@ export interface User {
   xp: number;
   current_streak: number;
   gym_name: string | null;
-  location_lat: number | null;
-  location_lon: number | null;
+  gym_id: number | null;
   settings: UserSettings;
   created_at: string;
 }
@@ -48,10 +49,7 @@ interface AuthContextType {
   logout: () => void;
   updateProfile: (profileData: {
     full_name?: string;
-    gym_name?: string | null;
     avatar_url?: string;
-    location_lat?: number | null;
-    location_lon?: number | null;
     settings?: UserSettings;
   }) => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -78,9 +76,8 @@ export const GUEST_USER: User = {
   level: 1,
   xp: 0,
   current_streak: 0,
-  gym_name: "StrongApe Gym",
-  location_lat: null,
-  location_lon: null,
+  gym_name: null,
+  gym_id: null,
   settings: {},
   created_at: new Date().toISOString()
 };
@@ -250,10 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = async (profileData: {
     full_name?: string;
-    gym_name?: string | null;
     avatar_url?: string;
-    location_lat?: number | null;
-    location_lon?: number | null;
     settings?: UserSettings;
   }) => {
     const updatedUser = await api.patch<User>("/api/users/me/profile", profileData);

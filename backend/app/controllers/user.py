@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.services.user import UserService
+from app.services.gym import GymService
 from app.schemas.user import UserCreate, UserLogin, UserProfileUpdate, Token, UserOut
 from app.core.security import (
     verify_password,
@@ -140,12 +141,11 @@ class UserController:
         return await UserService.update_user(db=db, db_user=user, obj_in=profile_in)
 
     @staticmethod
-    async def get_nearby_users(db: AsyncSession, user: User, max_distance: float = 50.0) -> List[Dict[str, Any]]:
-        nearby = await UserService.list_nearby_users(db=db, current_user=user, max_distance_km=max_distance)
-        results = []
-        for item in nearby:
-            u = item["user"]
-            results.append({
+    async def get_nearby_users(db: AsyncSession, user: User) -> List[Dict[str, Any]]:
+        """People who train at the same gym as the user. Kept under the old /nearby name."""
+        mates = await GymService.list_gym_mates(db=db, me=user)
+        return [
+            {
                 "id": u.id,
                 "username": u.username,
                 "full_name": u.full_name,
@@ -153,6 +153,8 @@ class UserController:
                 "level": u.level,
                 "current_streak": u.active_streak,
                 "gym_name": u.gym_name,
-                "distance_km": item["distance_km"]
-            })
-        return results
+                # Same gym, so no distance; kept for older clients that read it.
+                "distance_km": 0,
+            }
+            for u in mates
+        ]

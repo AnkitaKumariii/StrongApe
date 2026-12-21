@@ -56,10 +56,9 @@ async def test_auth_and_profile_flow(client: AsyncClient):
     profile = response.json()
     assert profile["username"] == "strongape1"
 
-    # 5. Update Profile & Set Location (/me/profile)
+    # 5. Update Profile (/me/profile). Location fields are no longer accepted.
     update_payload = {
         "full_name": "Ape One Updated",
-        "gym_name": "Alpha Gym Koramangala",
         "location_lat": 12.9352,
         "location_lon": 77.6244,
         "settings": {"notifications": False}
@@ -68,27 +67,25 @@ async def test_auth_and_profile_flow(client: AsyncClient):
     assert response.status_code == 200
     profile_updated = response.json()
     assert profile_updated["full_name"] == "Ape One Updated"
-    assert profile_updated["gym_name"] == "Alpha Gym Koramangala"
-    # Stored location is snapped to a ~1 km grid, never kept exact
-    assert profile_updated["location_lat"] == 12.94
+    assert "location_lat" not in profile_updated
     assert profile_updated["settings"]["notifications"] is False
 
-    # Update User 2 Profile Location close to User 1
-    update_payload2 = {
-        "location_lat": 12.9380, # very close
-        "location_lon": 77.6250
-    }
-    await client.patch("/api/users/me/profile", json=update_payload2, headers=headers2)
+    # 6. Both users pick the same gym; /nearby lists people at your gym
+    response = await client.post(
+        "/api/gyms", json={"name": "Alpha Gym", "area": "Koramangala", "city": "Bengaluru"}, headers=headers
+    )
+    assert response.status_code == 201
+    gym_id = response.json()["id"]
+    for h in (headers, headers2):
+        response = await client.put("/api/users/me/gym", json={"gym_id": gym_id}, headers=h)
+        assert response.status_code == 200
+        assert response.json()["gym_id"] == gym_id
+        assert response.json()["gym_name"] == "Alpha Gym, Koramangala"
 
-    # 6. Get Nearby Users (/nearby)
     response = await client.get("/api/users/nearby?max_distance_km=10", headers=headers)
     assert response.status_code == 200
     nearby_list = response.json()
-    assert len(nearby_list) >= 1
-    assert nearby_list[0]["id"] == user2_id
-    assert "distance_km" in nearby_list[0]
-    # Distances are whole-kilometre buckets with a 1 km minimum
-    assert nearby_list[0]["distance_km"] == 1
+    assert [u["id"] for u in nearby_list] == [user2_id]
     assert "location_lat" not in nearby_list[0]
 
 

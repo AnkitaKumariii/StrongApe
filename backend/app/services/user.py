@@ -1,5 +1,4 @@
-import math
-from typing import List, Optional
+from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -8,21 +7,6 @@ from app.models.user import User
 from app.schemas.user import UserCreate, UserProfileUpdate
 from app.core.security import get_password_hash
 from app.core.errors import BadRequestException
-
-# Locations are snapped to a grid of 0.01 degrees (about 1.1 km) so that other
-# users can never work out someone's exact position from distances.
-LOCATION_GRID_DEGREES = 0.01
-MAX_NEARBY_RADIUS_KM = 100.0
-
-
-def snap_coordinate(value: float) -> float:
-    return round(round(value / LOCATION_GRID_DEGREES) * LOCATION_GRID_DEGREES, 4)
-
-
-def distance_bucket_km(distance: float) -> int:
-    """Whole kilometres, at least 1, so tiny position changes never show up."""
-    return max(1, int(math.ceil(distance)))
-
 
 class UserService:
     @staticmethod
@@ -96,9 +80,6 @@ class UserService:
                 db_user.settings = {**current_settings, **changes}
             elif value is None and field in UserService._NON_NULLABLE_PROFILE_FIELDS:
                 continue
-            elif field in ("location_lat", "location_lon") and value is not None:
-                # Store only a ~1 km grid cell, never a precise position.
-                setattr(db_user, field, snap_coordinate(value))
             else:
                 setattr(db_user, field, value)
         db.add(db_user)
@@ -111,49 +92,3 @@ class UserService:
         db_user.settings = {**(db_user.settings or {}), key: value}
         db.add(db_user)
         await db.commit()
-
-    @staticmethod
-    async def list_nearby_users(
-        db: AsyncSession, current_user: User, max_distance_km: float = 50.0
-    ) -> List[dict]:
-        # Fetch all active users with valid lat/lon except current user
-        result = await db.execute(
-            select(User).where(
-                (User.id != current_user.id) & 
-                (User.location_lat.isnot(None)) & 
-                (User.location_lon.isnot(None)) &
-                (User.is_active == True)
-            )
-        )
-        users = result.scalars().all()
-        
-        if current_user.location_lat is None or current_user.location_lon is None:
-            return []
-
-        max_distance_km = min(max_distance_km, MAX_NEARBY_RADIUS_KM)
-        lat1 = snap_coordinate(current_user.location_lat)
-        lon1 = snap_coordinate(current_user.location_lon)
-        nearby_users = []
-
-        for u in users:
-            # Users who turned on privacy are hidden from Nearby.
-            if (u.settings or {}).get("privacy") is True:
-                continue
-            lat2, lon2 = snap_coordinate(u.location_lat), snap_coordinate(u.location_lon)
-            # Haversine formula
-            dlat = math.radians(lat2 - lat1)
-            dlon = math.radians(lon2 - lon1)
-            a = math.sin(dlat / 2) ** 2 + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * (math.sin(dlon / 2) ** 2)
-            c = 2 * math.asin(math.sqrt(a))
-            r = 6371  # Radius of earth in kilometers
-            distance = c * r
-            
-            if distance <= max_distance_km:
-                nearby_users.append({
-                    "user": u,
-                    "distance_km": distance_bucket_km(distance)
-                })
-                
-        # Sort by distance bucket, capped result count
-        nearby_users.sort(key=lambda x: x["distance_km"])
-        return nearby_users[:50]

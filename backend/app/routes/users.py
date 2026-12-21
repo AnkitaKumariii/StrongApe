@@ -6,6 +6,8 @@ from app.controllers.user import UserController
 from app.schemas.user import UserOut, UserProfileUpdate, LeaderboardEntry
 from app.core.rate_limit import limit_by_user
 from app.models.user import User
+from app.schemas.gym import MyGymUpdate
+from app.services.gym import GymService
 from typing import List, Dict, Any
 
 router = APIRouter()
@@ -22,13 +24,22 @@ async def update_profile(
 ):
     return await UserController.update_profile(db=db, user=current_user, profile_in=profile_in)
 
-@router.get("/nearby", response_model=List[Dict[str, Any]], dependencies=[limit_by_user("nearby", 60, 3600)])
-async def get_nearby(
-    max_distance_km: float = Query(50.0, gt=0, le=100),
+@router.put("/me/gym", response_model=UserOut, dependencies=[limit_by_user("my_gym", 30, 3600)])
+async def set_my_gym(
+    gym_in: MyGymUpdate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    return await UserController.get_nearby_users(db=db, user=current_user, max_distance=max_distance_km)
+    """Say which gym you train at (or pass null to leave it). This replaces sharing a location."""
+    return await GymService.set_my_gym(db=db, me=current_user, gym_id=gym_in.gym_id)
+
+@router.get("/nearby", response_model=List[Dict[str, Any]], dependencies=[limit_by_user("nearby", 120, 3600)])
+async def get_nearby(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """People at your gym. max_distance_km from older clients is accepted and ignored."""
+    return await UserController.get_nearby_users(db=db, user=current_user)
 
 @router.get("/leaderboard", response_model=List[LeaderboardEntry])
 async def get_leaderboard(
