@@ -62,7 +62,7 @@ async def test_auth_and_profile_flow(client: AsyncClient):
         "gym_name": "Alpha Gym Koramangala",
         "location_lat": 12.9352,
         "location_lon": 77.6244,
-        "settings": {"notifications": False}
+        "settings": {"notifications": False, "nearby_visible": True}
     }
     response = await client.patch("/api/users/me/profile", json=update_payload, headers=headers)
     assert response.status_code == 200
@@ -76,7 +76,8 @@ async def test_auth_and_profile_flow(client: AsyncClient):
     # Update User 2 Profile Location close to User 1
     update_payload2 = {
         "location_lat": 12.9380, # very close
-        "location_lon": 77.6250
+        "location_lon": 77.6250,
+        "settings": {"nearby_visible": True},
     }
     await client.patch("/api/users/me/profile", json=update_payload2, headers=headers2)
 
@@ -87,8 +88,9 @@ async def test_auth_and_profile_flow(client: AsyncClient):
     assert len(nearby_list) >= 1
     assert nearby_list[0]["id"] == user2_id
     assert "distance_km" in nearby_list[0]
-    # Distances are whole-kilometre buckets with a 1 km minimum
+    # Distances are only ever shown as ranges
     assert nearby_list[0]["distance_km"] == 1
+    assert nearby_list[0]["distance_label"] == "<1 km"
     assert "location_lat" not in nearby_list[0]
 
 

@@ -1,6 +1,6 @@
 from sqlalchemy import Index, Column, Integer, String, Text, ForeignKey, DateTime, Boolean
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false, func
 from app.core.database import Base
 
 class ChatThread(Base):
@@ -22,6 +22,10 @@ class ChatThreadParticipant(Base):
     thread_id = Column(Integer, ForeignKey("chat_threads.id", ondelete="CASCADE"), primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     joined_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    # Deleting a chat only hides it for this user: messages up to this id stay hidden
+    # for them, and the chat comes back (empty) when a new message arrives.
+    hidden = Column(Boolean, default=False, server_default=false(), nullable=False)
+    cleared_up_to_id = Column(Integer, nullable=True)
 
     # Relationships
     thread = relationship("ChatThread", back_populates="participants")

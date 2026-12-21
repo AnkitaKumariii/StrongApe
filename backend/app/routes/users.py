@@ -4,7 +4,7 @@ from app.core.database import get_db
 from app.routes.deps import get_current_user
 from app.controllers.user import UserController
 from app.schemas.user import UserOut, UserProfileUpdate, LeaderboardEntry
-from app.core.rate_limit import limit_by_user
+from app.core.rate_limit import hit, limit_by_user
 from app.models.user import User
 from typing import List, Dict, Any
 
@@ -20,11 +20,14 @@ async def update_profile(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    # Moving your location is limited, so nobody can probe positions by hopping around.
+    if profile_in.location_lat is not None:
+        await hit(f"location:user:{current_user.id}", 10, 3600)
     return await UserController.update_profile(db=db, user=current_user, profile_in=profile_in)
 
-@router.get("/nearby", response_model=List[Dict[str, Any]], dependencies=[limit_by_user("nearby", 60, 3600)])
+@router.get("/nearby", response_model=List[Dict[str, Any]], dependencies=[limit_by_user("nearby", 30, 3600)])
 async def get_nearby(
-    max_distance_km: float = Query(50.0, gt=0, le=100),
+    max_distance_km: float = Query(10.0, gt=0, le=50),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):

@@ -140,7 +140,7 @@ class UserController:
         return await UserService.update_user(db=db, db_user=user, obj_in=profile_in)
 
     @staticmethod
-    async def get_nearby_users(db: AsyncSession, user: User, max_distance: float = 50.0) -> List[Dict[str, Any]]:
+    async def get_nearby_users(db: AsyncSession, user: User, max_distance: float = 10.0) -> List[Dict[str, Any]]:
         nearby = await UserService.list_nearby_users(db=db, current_user=user, max_distance_km=max_distance)
         results = []
         for item in nearby:
@@ -153,6 +153,7 @@ class UserController:
                 "level": u.level,
                 "current_streak": u.active_streak,
                 "gym_name": u.gym_name,
-                "distance_km": item["distance_km"]
+                "distance_km": item["distance_km"],
+                "distance_label": item["distance_label"],
             })
         return results

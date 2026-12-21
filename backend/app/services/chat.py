@@ -36,6 +36,17 @@ class ChatService:
         existing_thread_id = existing_threads_res.scalars().first()
         
         if existing_thread_id:
+            # Opening a chat you deleted earlier brings it back for you (old messages stay hidden).
+            await db.execute(
+                update(ChatThreadParticipant)
+                .where(
+                    ChatThreadParticipant.thread_id == existing_thread_id,
+                    ChatThreadParticipant.user_id == user_id_1,
+                    ChatThreadParticipant.hidden.is_(True),
+                )
+                .values(hidden=False)
+            )
+            await db.commit()
             # Return existing thread
             result = await db.execute(
                 select(ChatThread)
@@ -79,7 +90,10 @@ class ChatService:
 
         Uses three small queries instead of loading every message of every thread.
         """
-        user_threads = select(ChatThreadParticipant.thread_id).where(ChatThreadParticipant.user_id == user_id)
+        user_threads = select(ChatThreadParticipant.thread_id).where(
+            ChatThreadParticipant.user_id == user_id,
+            ChatThreadParticipant.hidden.is_(False),
+        )
 
         result = await db.execute(
             select(ChatThread)
@@ -91,9 +105,18 @@ class ChatService:
             return []
         thread_ids = [t.id for t in threads]
 
+        # Only messages after the point where this user last deleted the chat count.
+        me = ChatThreadParticipant
+        visible = (
+            (me.thread_id == ChatMessage.thread_id)
+            & (me.user_id == user_id)
+            & (ChatMessage.id > func.coalesce(me.cleared_up_to_id, 0))
+        )
+
         # Message ids only grow, so the highest id in a thread is its newest message.
         last_ids = (
             select(func.max(ChatMessage.id))
+            .join(me, visible)
             .where(ChatMessage.thread_id.in_(thread_ids))
             .group_by(ChatMessage.thread_id)
         )
@@ -102,6 +125,7 @@ class ChatService:
 
         unread_rows = await db.execute(
             select(ChatMessage.thread_id, func.count())
+            .join(me, visible)
             .where(
                 ChatMessage.thread_id.in_(thread_ids),
                 ChatMessage.sender_id != user_id,
@@ -145,10 +169,13 @@ class ChatService:
                 (ChatThreadParticipant.user_id == user_id)
             )
         )
-        if not part_check.scalars().first():
+        participant = part_check.scalars().first()
+        if not participant:
             raise ForbiddenException("You do not have access to this chat thread")
 
         query = select(ChatMessage).where(ChatMessage.thread_id == thread_id)
+        if participant.cleared_up_to_id is not None:
+            query = query.where(ChatMessage.id > participant.cleared_up_to_id)
         if before_id is not None:
             query = query.where(ChatMessage.id < before_id)
         msg_result = await db.execute(
@@ -207,6 +234,10 @@ class ChatService:
             is_read=is_read
         )
         db.add(db_msg)
+        # A new message brings the chat back for anyone who had deleted it.
+        for p in participants:
+            if p.hidden:
+                p.hidden = False
         await db.commit()
         await db.refresh(db_msg)
         return db_msg
@@ -229,28 +260,36 @@ class ChatService:
         await db.commit()
 
     @staticmethod
-    async def delete_thread(db: AsyncSession, thread_id: int, user_id: int) -> None:
-        part_check = await db.execute(
-            select(ChatThreadParticipant).where(
-                (ChatThreadParticipant.thread_id == thread_id) & 
-                (ChatThreadParticipant.user_id == user_id)
-            )
-        )
-        if not part_check.scalars().first():
+    async def delete_thread(db: AsyncSession, thread_id: int, user_id: int) -> bool:
+        """Delete a chat for this user only.
+
+        The other person keeps their copy. Once everyone has deleted it, the thread
+        and its messages are removed for good. Returns True in that case.
+        """
+        participants = list((await db.execute(
+            select(ChatThreadParticipant).where(ChatThreadParticipant.thread_id == thread_id)
+        )).scalars().all())
+        mine = next((p for p in participants if p.user_id == user_id), None)
+        if mine is None:
             raise ForbiddenException("You do not have access to this thread")
-            
-        # Delete messages first manually just in case cascade is not on
-        await db.execute(
-            ChatMessage.__table__.delete().where(ChatMessage.thread_id == thread_id)
-        )
-        # Delete participants
-        await db.execute(
-            ChatThreadParticipant.__table__.delete().where(ChatThreadParticipant.thread_id == thread_id)
-        )
-        # Delete thread
-        result = await db.execute(select(ChatThread).where(ChatThread.id == thread_id))
-        thread = result.scalars().first()
-        if thread:
-            await db.delete(thread)
-            
+
+        if all(p.hidden for p in participants if p.user_id != user_id):
+            result = await db.execute(select(ChatThread).where(ChatThread.id == thread_id))
+            thread = result.scalars().first()
+            await db.execute(ChatMessage.__table__.delete().where(ChatMessage.thread_id == thread_id))
+            await db.execute(
+                ChatThreadParticipant.__table__.delete().where(ChatThreadParticipant.thread_id == thread_id)
+            )
+            if thread:
+                await db.delete(thread)
+            await db.commit()
+            return True
+
+        last_id = (await db.execute(
+            select(func.max(ChatMessage.id)).where(ChatMessage.thread_id == thread_id)
+        )).scalar()
+        mine.hidden = True
+        if last_id is not None:
+            mine.cleared_up_to_id = last_id
         await db.commit()
+        return False

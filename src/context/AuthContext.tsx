@@ -19,6 +19,8 @@ export interface FitnessProfile {
 
 export interface UserSettings {
   notifications?: boolean;
+  /** Opt-in for Nearby. Off (or missing) means the location is not stored. */
+  nearby_visible?: boolean;
   fitness_profile?: FitnessProfile;
   [key: string]: unknown;
 }

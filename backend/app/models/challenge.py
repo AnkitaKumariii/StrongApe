@@ -12,6 +12,8 @@ class Challenge(Base):
     total_days = Column(Integer, default=30, nullable=False)
     xp_reward = Column(Integer, default=100, nullable=False)
     is_global = Column(Boolean, default=False, nullable=False)
+    # Who made it (NULL for the built-in challenges, or if the creator's account is gone).
+    creator_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Trophy, Users, Plus, CheckCircle2, Target, Sparkles } from "lucide-react"
 import { api } from "@/lib/api"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { useAuth } from "@/context/AuthContext"
 
 interface Challenge {
@@ -15,6 +16,8 @@ interface Challenge {
   total_days: number
   xp_reward: number
   is_global: boolean
+  /** Who made it; null for the built-in challenges. */
+  creator_id: number | null
   created_at: string
   participant_count: number
 }
@@ -65,7 +68,7 @@ function ProgressBar({ value, max }: { value: number; max: number }) {
 }
 
 export function Challenges() {
-  const { token, refreshProfile } = useAuth()
+  const { token, user, refreshProfile } = useAuth()
   const [active, setActive] = useState<UserChallenge[]>([])
   const [browse, setBrowse] = useState<Challenge[]>([])
   const [completed, setCompleted] = useState<UserChallenge[]>([])
@@ -73,6 +76,7 @@ export function Challenges() {
   const [loadError, setLoadError] = useState("")
   const [actionError, setActionError] = useState("")
   const [joiningId, setJoiningId] = useState<number | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Challenge | null>(null)
 
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [title, setTitle] = useState("")
@@ -116,6 +120,20 @@ export function Challenges() {
       setActionError(errorMessage(err, "Couldn't join this challenge."))
     } finally {
       setJoiningId(null)
+    }
+  }
+
+  // Creators can delete their own challenge until someone else joins it.
+  const canDelete = (ch: Challenge) =>
+    !ch.is_global && user != null && ch.creator_id === user.id && ch.participant_count <= 1
+
+  const handleDelete = async (id: number) => {
+    setActionError("")
+    try {
+      await api.delete(`/api/challenges/${id}`)
+      await load()
+    } catch (err) {
+      setActionError(errorMessage(err, "Couldn't delete this challenge."))
     }
   }
 
@@ -220,6 +238,18 @@ export function Challenges() {
                         </span>
                         <Participants count={uc.challenge.participant_count} />
                       </div>
+                      {canDelete(uc.challenge) && (
+                        <div className="flex justify-end">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="rounded-full text-red-600 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => setPendingDelete(uc.challenge)}
+                          >
+                            Delete challenge
+                          </Button>
+                        </div>
+                      )}
                     </CardContent>
                   </Card>
                 ))}
@@ -342,6 +372,17 @@ export function Challenges() {
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null)
+        }}
+        title="Delete this challenge?"
+        description={pendingDelete ? `"${pendingDelete.title}" and your progress in it will be removed.` : undefined}
+        onConfirm={async () => {
+          if (pendingDelete) await handleDelete(pendingDelete.id)
+        }}
+      />
     </Layout>
   )
 }
