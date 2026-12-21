@@ -22,11 +22,36 @@ import { CoachFace } from "./CoachFace"
 import { ActionCard, RichText } from "./CoachActionCard"
 
 const BUBBLE_HIDDEN_KEY = "strongape_coach_bubble_hidden"
+const POSITION_KEY = "strongape_coach_position"
+// Pixels the pointer must move before a press counts as a drag, not a tap.
+const DRAG_THRESHOLD = 6
+const EDGE = 8
 const GUEST_LINE = "Hi! I'm Coach. Sign in and I'll cheer on your streak."
 const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"]
 // Moods that mean "you haven't trained yet", so a switch to a happy one is a win.
 const LOW_MOODS = new Set(["welcome", "nudge", "worried", "sad"])
 const WIN_MOODS = new Set(["happy", "celebrate", "sleepy"])
+
+interface Position {
+  left: number
+  top: number
+}
+
+function clampPosition(p: Position, size: number): Position {
+  const maxLeft = Math.max(EDGE, window.innerWidth - size - EDGE)
+  const maxTop = Math.max(EDGE, window.innerHeight - size - EDGE)
+  return { left: Math.min(Math.max(EDGE, p.left), maxLeft), top: Math.min(Math.max(EDGE, p.top), maxTop) }
+}
+
+function readPosition(): Position | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(POSITION_KEY) || "null")
+    if (raw && Number.isFinite(raw.left) && Number.isFinite(raw.top)) return { left: raw.left, top: raw.top }
+  } catch {
+    /* ignore a broken saved value */
+  }
+  return null
+}
 
 interface Reaction {
   mood: CoachMood
@@ -38,6 +63,7 @@ interface Reaction {
  * Coach on the homepage: a small ape face in the bottom left corner whose
  * expression follows your streak and check-ins. Tap it to talk. It is the same
  * coach as the Coach page (same chat history), and changes still need Confirm.
+ * Drag the face to move it; the spot is remembered on this device.
  */
 export function CoachBuddy() {
   const { user, token, setIsLoginOpen, refreshProfile } = useAuth()
@@ -70,6 +96,24 @@ export function CoachBuddy() {
   const rootRef = useRef<HTMLDivElement>(null)
   const faceRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  // null = the default bottom left corner.
+  const [position, setPosition] = useState<Position | null>(readPosition)
+  const [dragging, setDragging] = useState(false)
+  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean } | null>(null)
+  const suppressClick = useRef(false)
+
+  // Keep a saved spot on screen when the window gets smaller.
+  useEffect(() => {
+    if (!position) return
+    const onResize = () => {
+      const size = faceRef.current?.offsetWidth ?? 64
+      setPosition((p) => (p ? clampPosition(p, size) : p))
+    }
+    onResize()
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position === null])
 
   const cheer = (mood: CoachMood, ms: number, line?: string) => {
     setReaction({ mood, line, ms })
@@ -144,7 +188,54 @@ export function CoachBuddy() {
   const withDecision = (m: CoachMessage) => decided[m.id] ?? m
   const hasPending = (shownCoach ? withDecision(shownCoach).actions ?? [] : []).some((a) => a.status === "pending")
 
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return
+    const box = e.currentTarget.getBoundingClientRect()
+    drag.current = { x: e.clientX, y: e.clientY, left: box.left, top: box.top, moved: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current
+    if (!d) return
+    const dx = e.clientX - d.x
+    const dy = e.clientY - d.y
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+    if (!d.moved) {
+      d.moved = true
+      setDragging(true)
+    }
+    setPosition(clampPosition({ left: d.left + dx, top: d.top + dy }, e.currentTarget.offsetWidth))
+  }
+  const onPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current
+    drag.current = null
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
+    if (!d?.moved) return
+    setDragging(false)
+    suppressClick.current = true
+    const saved = clampPosition({ left: d.left + e.clientX - d.x, top: d.top + e.clientY - d.y }, e.currentTarget.offsetWidth)
+    setPosition(saved)
+    try {
+      localStorage.setItem(POSITION_KEY, JSON.stringify(saved))
+    } catch {
+      /* private mode: keep it for this visit */
+    }
+  }
+  const resetPosition = () => {
+    setPosition(null)
+    try {
+      localStorage.removeItem(POSITION_KEY)
+    } catch {
+      /* nothing saved */
+    }
+  }
+
   const onFaceClick = () => {
+    // The click that ends a drag shouldn't open the chat.
+    if (suppressClick.current) {
+      suppressClick.current = false
+      return
+    }
     if (isGuest) {
       setIsLoginOpen(true)
       return
@@ -206,12 +297,16 @@ export function CoachBuddy() {
     }
   }
 
-  const showBubble = !open && !bubbleHidden && !!line
+  const showBubble = !open && !bubbleHidden && !dragging && !!line
+  // Open the panel and bubble toward the roomier side of the screen.
+  const onRight = position ? position.left > window.innerWidth / 2 : false
+  const onTop = position ? position.top < window.innerHeight / 2 : false
 
   const widget = (
     <div
       ref={rootRef}
-      className="fixed z-40 left-4 bottom-20 md:left-[104px] md:bottom-6 flex items-end gap-2 pointer-events-none"
+      className={cn("fixed z-40 w-14 h-14 md:w-16 md:h-16", !position && "left-4 bottom-20 md:left-[104px] md:bottom-6")}
+      style={position ? { left: position.left, top: position.top } : undefined}
     >
       <AnimatePresence>
         {open && !isGuest && (
@@ -219,12 +314,16 @@ export function CoachBuddy() {
             key="panel"
             role="dialog"
             aria-label="Talk to Coach"
-            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            initial={{ opacity: 0, y: onTop ? -12 : 12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            exit={{ opacity: 0, y: onTop ? -12 : 12, scale: 0.96 }}
             transition={{ duration: reducedMotion ? 0 : 0.18 }}
-            style={{ transformOrigin: "bottom left" }}
-            className="pointer-events-auto absolute bottom-full left-0 mb-3 w-[min(340px,calc(100vw-2rem))] max-h-[min(70vh,540px)] flex flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            style={{ transformOrigin: `${onTop ? "top" : "bottom"} ${onRight ? "right" : "left"}` }}
+            className={cn(
+              "absolute w-[min(340px,calc(100vw-2rem))] max-h-[min(70vh,540px)] flex flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden",
+              onTop ? "top-full mt-3" : "bottom-full mb-3",
+              onRight ? "right-0" : "left-0",
+            )}
           >
             <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-slate-100">
               <CoachFace mood={mood} size={40} decorative />
@@ -372,13 +471,22 @@ export function CoachBuddy() {
         ref={faceRef}
         type="button"
         onClick={onFaceClick}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onDoubleClick={position ? resetPosition : undefined}
+        title={position ? "Drag to move. Double-click to put me back." : "Drag to move me"}
         aria-expanded={isGuest ? undefined : open}
         aria-label={isGuest ? "Talk to Coach (sign in first)" : open ? "Close Coach" : "Talk to Coach"}
-        className="pointer-events-auto relative shrink-0 w-14 h-14 md:w-16 md:h-16 rounded-full bg-white border border-slate-200 shadow-lg flex items-center justify-center hover:-translate-y-0.5 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/40"
+        className={cn(
+          "relative w-full h-full rounded-full shadow-lg shadow-primary/30 flex items-center justify-center touch-none focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/40",
+          dragging ? "cursor-grabbing scale-110 shadow-2xl" : "cursor-grab hover:-translate-y-0.5 transition-transform",
+        )}
       >
-        <CoachFace mood={mood} size={52} look={look} decorative />
+        <CoachFace mood={mood} size={64} look={look} decorative className="w-full h-full" />
         {hasPending && !open && (
-          <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary border-2 border-white text-[9px] font-black text-white flex items-center justify-center">
+          <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white bg-orange-500 text-[9px] font-black text-white flex items-center justify-center">
             1
           </span>
         )}
@@ -388,11 +496,16 @@ export function CoachBuddy() {
         {showBubble && (
           <motion.div
             key={line}
-            initial={{ opacity: 0, x: -6, scale: 0.95 }}
+            initial={{ opacity: 0, x: onRight ? 6 : -6, scale: 0.95 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: reducedMotion ? 0 : 0.2 }}
-            className="pointer-events-auto relative mb-2 max-w-[min(220px,calc(100vw-7rem))] rounded-2xl rounded-bl-md border border-slate-200 bg-white shadow-md pl-3 pr-7 py-2"
+            className={cn(
+              "absolute w-max max-w-[min(220px,calc(100vw-7rem))] rounded-2xl border border-slate-200 bg-white shadow-md pl-3 pr-7 py-2",
+              onTop ? "top-1" : "bottom-1",
+              onRight ? "right-full mr-2" : "left-full ml-2",
+              onTop ? (onRight ? "rounded-tr-md" : "rounded-tl-md") : onRight ? "rounded-br-md" : "rounded-bl-md",
+            )}
           >
             <button type="button" onClick={onFaceClick} className="text-left text-xs font-semibold text-slate-700 line-clamp-3">
               {line}

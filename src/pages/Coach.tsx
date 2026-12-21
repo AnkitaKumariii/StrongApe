@@ -106,7 +106,7 @@ export function Coach() {
         <div className="flex items-center justify-between gap-4 mb-6">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
-              <CoachFace mood={sending ? "thinking" : "happy"} size={44} decorative />
+              <CoachFace mood={sending ? "thinking" : "happy"} size={40} decorative />
               AI Coach
             </h1>
             <p className="text-slate-500 font-medium">
@@ -158,9 +158,7 @@ export function Coach() {
                   <div key={m.id} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
                     <div className={cn("max-w-[85%]", m.role === "coach" && "flex gap-2")}>
                       {m.role === "coach" && (
-                        <div className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0 mt-1">
-                          <CoachFace mood="happy" size={30} decorative />
-                        </div>
+                        <CoachFace mood="happy" size={32} decorative className="shrink-0 mt-1" />
                       )}
                       <div className="min-w-0">
                         <div
@@ -188,9 +186,7 @@ export function Coach() {
               )}
               {sending && (
                 <div className="flex gap-2 items-center text-slate-500 text-sm font-medium">
-                  <div className="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center">
-                    <CoachFace mood="thinking" size={30} decorative />
-                  </div>
+                  <CoachFace mood="thinking" size={32} decorative />
                   <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Checking your data...
                 </div>
               )}
