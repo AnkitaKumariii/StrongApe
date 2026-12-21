@@ -46,6 +46,10 @@ class Settings(BaseSettings):
 
     # Rate limiting (requests per window, per client)
     RATE_LIMIT_ENABLED: bool = True
+    # How many proxies in front of the app append to X-Forwarded-For. The client
+    # address is taken that many entries from the right, because entries further
+    # left are written by the client and can be faked. 0 ignores the header.
+    TRUSTED_PROXY_HOPS: int = Field(default=1, ge=0, le=5)
     
     # DB URL — SQLite by default for local dev; use PostgreSQL in production via .env
     DATABASE_URL: str = Field(default=_DEFAULT_DATABASE_URL)

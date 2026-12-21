@@ -136,6 +136,11 @@ class GymService:
     @staticmethod
     async def get_gym_with_members(db: AsyncSession, gym_id: int, me: User) -> dict:
         gym = await GymService.get_gym(db, gym_id)
+        if me.gym_id != gym.id:
+            # Only people at the same gym see who trains there ("Others at your gym can
+            # find you"). Anyone else gets the gym and its count, without names.
+            count = (await GymService._member_counts(db, [gym.id])).get(gym.id, 0)
+            return {**GymService.serialize(gym, count, me), "members": [], "members_hidden": True}
         rows = await db.execute(
             select(User)
             .where((User.gym_id == gym.id) & _visible_members_filter())
