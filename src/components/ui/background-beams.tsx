@@ -1,7 +1,8 @@
 "use client";
-import React from "react";
+import React, { useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { useIsVisible, usePrefersReducedMotion } from "@/lib/motion";
 
 export const BackgroundBeams = React.memo(
   ({ className }: { className?: string }) => {
@@ -57,8 +58,22 @@ export const BackgroundBeams = React.memo(
       "M-44 -573C-44 -573 24 -168 488 -41C952 86 1020 491 1020 491",
       "M-37 -581C-37 -581 31 -176 495 -49C959 78 1027 483 1027 483",
     ];
+    // Each beam's random timing is picked once, so re-renders don't restart them.
+    const [timing] = useState(() =>
+      paths.map(() => ({
+        y2: `${93 + Math.random() * 8}%`,
+        duration: Math.random() * 25 + 20,
+        delay: Math.random() * 10,
+      })),
+    );
+    // The beams are JavaScript-driven, so they only run while on screen and the tab is open.
+    const ref = useRef<HTMLDivElement>(null);
+    const visible = useIsVisible(ref);
+    const reduced = usePrefersReducedMotion();
+    const active = visible && !reduced;
     return (
       <div
+        ref={ref}
         className={cn(
           "absolute inset-0 flex h-full w-full items-center justify-center [mask-repeat:no-repeat] [mask-size:40px]",
           className,
@@ -89,35 +104,33 @@ export const BackgroundBeams = React.memo(
             ></motion.path>
           ))}
           <defs>
-            {paths.map((path, index) => (
-              <motion.linearGradient
-                id={`linearGradient-${index}`}
-                key={`gradient-${index}`}
-                initial={{
-                  x1: "0%",
-                  x2: "0%",
-                  y1: "0%",
-                  y2: "0%",
-                }}
-                animate={{
-                  x1: ["0%", "100%"],
-                  x2: ["0%", "95%"],
-                  y1: ["0%", "100%"],
-                  y2: ["0%", `${93 + Math.random() * 8}%`],
-                }}
-                transition={{
-                  duration: Math.random() * 25 + 20,
-                  ease: "easeInOut",
-                  repeat: Infinity,
-                  delay: Math.random() * 10,
-                }}
-              >
-                <stop stopColor="#bfdbfe" stopOpacity="0"></stop>
-                <stop stopColor="#bfdbfe"></stop>
-                <stop offset="32.5%" stopColor="#93c5fd"></stop>
-                <stop offset="100%" stopColor="#60a5fa" stopOpacity="0"></stop>
-              </motion.linearGradient>
-            ))}
+            {paths.map((_path, index) =>
+              active ? (
+                <motion.linearGradient
+                  id={`linearGradient-${index}`}
+                  key={`gradient-${index}`}
+                  initial={{ x1: "0%", x2: "0%", y1: "0%", y2: "0%" }}
+                  animate={{
+                    x1: ["0%", "100%"],
+                    x2: ["0%", "95%"],
+                    y1: ["0%", "100%"],
+                    y2: ["0%", timing[index].y2],
+                  }}
+                  transition={{
+                    duration: timing[index].duration,
+                    ease: "easeInOut",
+                    repeat: Infinity,
+                    delay: timing[index].delay,
+                  }}
+                >
+                  <BeamStops />
+                </motion.linearGradient>
+              ) : (
+                <linearGradient id={`linearGradient-${index}`} key={`gradient-${index}`} x1="0%" x2="0%" y1="0%" y2="0%">
+                  <BeamStops />
+                </linearGradient>
+              ),
+            )}
 
             <radialGradient
               id="paint0_radial_242_278"
@@ -139,3 +152,14 @@ export const BackgroundBeams = React.memo(
 );
 
 BackgroundBeams.displayName = "BackgroundBeams";
+
+function BeamStops() {
+  return (
+    <>
+      <stop stopColor="#bfdbfe" stopOpacity="0"></stop>
+      <stop stopColor="#bfdbfe"></stop>
+      <stop offset="32.5%" stopColor="#93c5fd"></stop>
+      <stop offset="100%" stopColor="#60a5fa" stopOpacity="0"></stop>
+    </>
+  );
+}

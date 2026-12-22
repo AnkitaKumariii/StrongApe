@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, lazy } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Layout } from "@/components/layout/Layout"
+import { shrinkImage } from "@/lib/shrinkImage"
 import { ShuffleHero } from "@/components/ui/shuffle-hero"
 import { LazySection } from "@/components/ui/lazy-section"
 import { XPProgress } from "@/components/domain/XPProgress"
@@ -165,7 +166,8 @@ export function Dashboard() {
       if (selectedFile) {
         // Upload the file first
         const formData = new FormData();
-        formData.append("file", selectedFile);
+        // Big phone photos are scaled down first, so posts upload and load faster.
+        formData.append("file", await shrinkImage(selectedFile));
         const uploadRes = await api.post<{ image_url: string }>("/api/posts/attach-media", formData);
         mediaUrl = uploadRes.image_url;
       }

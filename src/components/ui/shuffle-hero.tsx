@@ -1,5 +1,4 @@
-import { motion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EncryptedText } from "./encrypted-text";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -124,38 +123,79 @@ const squareData = [
   },
 ];
 
-const generateSquares = () => {
-  return shuffle([...squareData]).slice(0, 12).map((sq) => (
-    <motion.div
-      key={sq.id}
-      layout
-      transition={{ duration: 1.5, type: "spring" }}
-      className="w-full h-full rounded-xl overflow-hidden shadow-sm"
-      style={{
-        backgroundImage: `url(${sq.src})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }}
-    ></motion.div>
-  ));
-};
+type Square = (typeof squareData)[number];
+
+const pickSquares = (): Square[] => shuffle([...squareData]).slice(0, 12);
+
+// The tiles glide to their new spots with a light overshoot, like a soft spring.
+const GLIDE = "transform 1.2s cubic-bezier(0.34, 1.3, 0.64, 1)";
 
 const ShuffleGrid = () => {
   const gridRef = useRef<HTMLDivElement>(null)
-  const [squares, setSquares] = useState(generateSquares)
+  const tileRefs = useRef(new Map<number, HTMLDivElement>())
+  const lastRects = useRef(new Map<number, DOMRect>())
+  const [squares, setSquares] = useState(pickSquares)
   const visible = useIsVisible(gridRef)
   const reduced = usePrefersReducedMotion()
 
   // Reshuffle every 3 s, but only while on screen, the tab is open and motion is welcome.
+  // Before each reshuffle, note where every tile is (one layout read).
   useEffect(() => {
     if (!visible || reduced) return
-    const id = setInterval(() => setSquares(generateSquares()), 3000)
+    const id = setInterval(() => {
+      const rects = new Map<number, DOMRect>()
+      tileRefs.current.forEach((el, key) => rects.set(key, el.getBoundingClientRect()))
+      lastRects.current = rects
+      setSquares(pickSquares())
+    }, 3000)
     return () => clearInterval(id)
   }, [visible, reduced])
 
+  // FLIP: put each tile back where it was with a transform, then let CSS glide it home.
+  // Only `transform` animates, so the browser never re-lays out the grid while it moves.
+  useLayoutEffect(() => {
+    const before = lastRects.current
+    if (before.size === 0) return
+    lastRects.current = new Map()
+    const moved: HTMLDivElement[] = []
+    tileRefs.current.forEach((el, key) => {
+      const from = before.get(key)
+      if (!from) return
+      const to = el.getBoundingClientRect()
+      const dx = from.left - to.left
+      const dy = from.top - to.top
+      if (!dx && !dy) return
+      el.style.transition = "none"
+      el.style.transform = `translate(${dx}px, ${dy}px)`
+      moved.push(el)
+    })
+    if (moved.length === 0) return
+    const frame = requestAnimationFrame(() => {
+      moved.forEach((el) => {
+        el.style.transition = GLIDE
+        el.style.transform = ""
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [squares])
+
   return (
     <div ref={gridRef} className="grid grid-cols-4 grid-rows-3 h-[300px] md:h-[400px] gap-2">
-      {squares.map((sq) => sq)}
+      {squares.map((sq) => (
+        <div
+          key={sq.id}
+          ref={(el) => {
+            if (el) tileRefs.current.set(sq.id, el)
+            else tileRefs.current.delete(sq.id)
+          }}
+          className="w-full h-full rounded-xl overflow-hidden shadow-sm will-change-transform"
+          style={{
+            backgroundImage: `url(${sq.src})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        />
+      ))}
     </div>
   );
 };

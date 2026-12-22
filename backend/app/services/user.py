@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import func
@@ -25,7 +26,7 @@ class UserService:
         if username_check:
             raise BadRequestException(taken_msg)
 
-        hashed_password = get_password_hash(obj_in.password)
+        hashed_password = await asyncio.to_thread(get_password_hash, obj_in.password)
         db_user = User(
             email=email,
             username=obj_in.username,

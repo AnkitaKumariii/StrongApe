@@ -12,6 +12,16 @@
   display: inline-block;
   font-weight: 400;
   margin-left: 1px;
+  animation: text-type-blink 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes text-type-blink {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .text-type__cursor { animation: none; }
 }
 
 .text-type__cursor--hidden {

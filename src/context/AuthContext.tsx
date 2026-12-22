@@ -136,9 +136,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
-  // Google config is only needed for sign-in, so it never blocks the page.
+  // Google config is only needed for sign-in, so it never blocks the page, and a
+  // signed-in visitor doesn't fetch it at all (it loads after signing out).
   // The backend may be waking from sleep, so retry a few times before giving up.
+  const signedIn = !!token;
   useEffect(() => {
+    if (signedIn || googleClientId) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const delays = [2000, 5000, 10000, 20000];
@@ -171,7 +174,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, []);
+  }, [signedIn, googleClientId]);
 
   // Any request rejected with 401 means the stored token expired or was revoked:
   // sign out and offer the login dialog instead of failing silently.

@@ -1,4 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from "react"
+import { shrinkImage } from "@/lib/shrinkImage"
 import { Layout } from "@/components/layout/Layout"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -59,7 +60,8 @@ export function FoodScanner() {
 
     try {
       const formData = new FormData()
-      formData.append("image", file)
+      // A smaller photo uploads faster and is plenty for the AI to read the meal.
+      formData.append("image", await shrinkImage(file))
       // Saved meals count for the user's own day (the AI coach adds them up).
       formData.append("local_date", localDateISO())
 

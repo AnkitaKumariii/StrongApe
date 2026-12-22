@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
 import type { ElementType } from 'react';
-import { gsap } from 'gsap';
 import './TextType.css';
 
 interface TextTypeProps {
@@ -87,23 +86,6 @@ const TextType = ({
   }, [startOnVisible]);
 
   useEffect(() => {
-    if (showCursor && cursorRef.current) {
-      gsap.set(cursorRef.current, { opacity: 1 });
-      gsap.to(cursorRef.current, {
-        opacity: 0,
-        duration: cursorBlinkDuration,
-        repeat: -1,
-        yoyo: true,
-        ease: 'power2.inOut'
-      });
-    }
-    const cursor = cursorRef.current;
-    return () => {
-      if (cursor) gsap.killTweensOf(cursor);
-    };
-  }, [showCursor, cursorBlinkDuration]);
-
-  useEffect(() => {
     if (!isVisible) return;
 
     let timeout: ReturnType<typeof setTimeout>;
@@ -185,6 +167,8 @@ const TextType = ({
       {showCursor && (
         <span
           ref={cursorRef}
+          // The blink is a CSS animation (no animation library needed for a cursor).
+          style={{ animationDuration: `${cursorBlinkDuration}s` }}
           className={`text-type__cursor ${cursorClassName} ${shouldHideCursor ? 'text-type__cursor--hidden' : ''}`}
         >
           {cursorCharacter}

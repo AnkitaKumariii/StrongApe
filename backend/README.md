@@ -67,6 +67,7 @@ uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-all
 Run the automated test suite using Pytest. Tests run against an isolated async SQLite database automatically.
 ```bash
 cd backend
+pip install -r requirements-dev.txt   # test tools, not needed on the server
 pytest -v
 ```
 
