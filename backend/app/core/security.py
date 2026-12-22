@@ -7,9 +7,10 @@ from app.core.config import settings
 # bcrypt only uses the first 72 bytes of a password; schemas reject longer ones.
 MAX_PASSWORD_BYTES = 72
 
-# A real bcrypt hash used to spend the same time on logins for unknown users,
-# so response time does not reveal whether an account exists.
-_DUMMY_HASH = bcrypt.hashpw(b"timing-equaliser", bcrypt.gensalt()).decode("utf-8")
+# A real bcrypt hash (same cost as real ones) used to spend the same time on logins
+# for unknown users, so response time does not reveal whether an account exists.
+# Precomputed so the server doesn't spend ~0.3 s hashing it on every start.
+_DUMMY_HASH = "$2b$12$6HqppMLKSjgoyIovgI/Q/u14Om7WgE74D3NUep0T77u37G2Gq26XC"
 
 
 def verify_password(plain_password: str, hashed_password: str | None) -> bool:

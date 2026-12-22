@@ -5,11 +5,13 @@ from app.routes.deps import get_current_user
 from app.controllers.community import CommunityController
 from app.schemas.community import CommunityCreate, CommunityUpdate, CommunityOut, CommunityMemberOut
 from app.models.user import User
+from app.core.rate_limit import limit_by_user
 from typing import List, Optional
 
 router = APIRouter()
 
-@router.post("", response_model=CommunityOut, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=CommunityOut, status_code=status.HTTP_201_CREATED,
+             dependencies=[limit_by_user("community_create", 5, 86400)])
 async def create_community(
     comm_in: CommunityCreate,
     db: AsyncSession = Depends(get_db),

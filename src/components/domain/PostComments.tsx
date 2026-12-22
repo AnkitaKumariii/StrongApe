@@ -26,7 +26,7 @@ interface PostCommentsProps {
   currentUserId?: number
   /** Author of the post: they may remove any comment on it. */
   postAuthorId?: number
-  onCountChange?: (count: number) => void
+  onCountChange?: (update: (count: number) => number) => void
 }
 
 export function PostComments({ postId, currentUserId, postAuthorId, onCountChange }: PostCommentsProps) {
@@ -53,9 +53,12 @@ export function PostComments({ postId, currentUserId, postAuthorId, onCountChang
     }
   }, [postId])
 
+  // Only up to 100 comments are loaded, so adjust the post's real count by the change
+  // instead of replacing it with the length of the loaded list.
   const update = (next: PostComment[]) => {
+    const delta = next.length - (comments?.length ?? 0)
     setComments(next)
-    onCountChange?.(next.length)
+    if (delta !== 0) onCountChange?.((count) => Math.max(0, count + delta))
   }
 
   const submit = async (e: React.FormEvent) => {

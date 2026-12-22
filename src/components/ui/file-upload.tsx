@@ -2,8 +2,7 @@
 import { cn } from "@/lib/utils";
 import React, { useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { IconUpload } from "@tabler/icons-react";
-import { useDropzone } from "react-dropzone";
+import { Upload as IconUpload } from "lucide-react";
 import DotGrid from "@/components/ui/DotGrid";
 
 const mainVariant = {
@@ -47,17 +46,38 @@ export const FileUpload = ({
     fileInputRef.current?.click();
   };
 
-  const { getRootProps, isDragActive } = useDropzone({
-    multiple: false,
-    noClick: true,
-    onDrop: handleFileChange,
-    onDropRejected: (error) => {
-      console.log(error);
-    },
-  });
+  // Plain drag-and-drop (one file), so this page doesn't need a drop-zone library.
+  const [isDragActive, setIsDragActive] = useState(false);
+  const dragDepth = useRef(0);
+  const hasFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes("Files");
 
   return (
-    <div className="w-full" {...getRootProps()}>
+    <div
+      className="w-full"
+      role="presentation"
+      onDragEnter={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        dragDepth.current += 1;
+        setIsDragActive(true);
+      }}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+      }}
+      onDragLeave={() => {
+        dragDepth.current = Math.max(0, dragDepth.current - 1);
+        if (dragDepth.current === 0) setIsDragActive(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragDepth.current = 0;
+        setIsDragActive(false);
+        const dropped = Array.from(e.dataTransfer.files).slice(0, 1);
+        if (dropped.length) handleFileChange(dropped);
+      }}
+    >
       <motion.div
         onClick={handleClick}
         whileHover="animate"

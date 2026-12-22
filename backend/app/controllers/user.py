@@ -14,6 +14,7 @@ from app.core.errors import UnauthorizedException, BadRequestException
 from app.core.config import settings
 from app.models.user import User
 from typing import List, Dict, Any
+import asyncio
 import httpx
 import logging
 import secrets
@@ -31,10 +32,12 @@ class UserController:
     @staticmethod
     async def login(db: AsyncSession, credentials: UserLogin) -> Token:
         user = await UserService.get_by_email_or_username(db=db, identifier=credentials.username_or_email)
+        # bcrypt takes ~0.3 s of CPU; run it in a thread so other requests and
+        # chat sockets keep going while someone signs in.
         if not user:
-            burn_password_check(credentials.password)  # same timing as a wrong password
+            await asyncio.to_thread(burn_password_check, credentials.password)  # same timing as a wrong password
             raise UnauthorizedException("Incorrect username/email or password")
-        if not verify_password(credentials.password, user.hashed_password):
+        if not await asyncio.to_thread(verify_password, credentials.password, user.hashed_password):
             raise UnauthorizedException("Incorrect username/email or password")
         if not user.is_active:
             raise UnauthorizedException("Incorrect username/email or password")
@@ -103,7 +106,7 @@ class UserController:
                 # First Google sign-in for an account created with a password. Google has
                 # proved the person owns this email; anyone who registered it earlier did not.
                 # So lock out the old password and sign out every existing session before linking.
-                user.hashed_password = get_password_hash(secrets.token_urlsafe(32))
+                user.hashed_password = await asyncio.to_thread(get_password_hash, secrets.token_urlsafe(32))
                 user.settings = {
                     **(user.settings or {}),
                     GOOGLE_SUB_KEY: google_sub,

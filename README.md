@@ -70,7 +70,7 @@ StrongApe/
 │   │   ├── tests/              # Pytest suite
 │   │   └── main.py             # FastAPI entry point
 │   ├── migrations/             # Alembic migrations
-│   ├── scripts/                # Demo data and smoke-test scripts
+│   ├── scripts/                # Demo data script
 │   ├── .env.example            # Every backend setting, with notes
 │   └── requirements.txt
 ├── src/                        # React frontend
@@ -152,6 +152,7 @@ The backend tests use their own in-memory SQLite database and a scripted stand-i
 
 ```bash
 cd backend
+pip install -r requirements-dev.txt   # test tools, not needed on the server
 pytest -v
 ```
 

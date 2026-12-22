@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, lazy } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { Layout } from "@/components/layout/Layout"
+import { shrinkImage } from "@/lib/shrinkImage"
 import { ShuffleHero } from "@/components/ui/shuffle-hero"
 import { LazySection } from "@/components/ui/lazy-section"
 import { XPProgress } from "@/components/domain/XPProgress"
@@ -165,7 +166,8 @@ export function Dashboard() {
       if (selectedFile) {
         // Upload the file first
         const formData = new FormData();
-        formData.append("file", selectedFile);
+        // Big phone photos are scaled down first, so posts upload and load faster.
+        formData.append("file", await shrinkImage(selectedFile));
         const uploadRes = await api.post<{ image_url: string }>("/api/posts/attach-media", formData);
         mediaUrl = uploadRes.image_url;
       }
@@ -209,6 +211,7 @@ export function Dashboard() {
       setPosts((prev) => prev.filter((post) => post.id !== postId));
     } catch (err) {
       console.error("Failed to delete post:", err);
+      throw err;
     }
   };
 
@@ -474,7 +477,7 @@ export function Dashboard() {
             <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center shadow-sm">
               <h2 className="font-bold text-lg text-slate-900 mb-2">See what other apes are lifting</h2>
               <p className="text-sm text-slate-500 font-medium mb-5">Sign in to read and post in the community feed.</p>
-              <Button onClick={() => setIsLoginOpen(true)} className="rounded-full font-bold px-6">Sign in</Button>
+              <Button data-auth-cta onClick={() => setIsLoginOpen(true)} className="rounded-full font-bold px-6">Sign in</Button>
             </div>
           )}
         </div>
@@ -515,7 +518,7 @@ export function Dashboard() {
               <Input
                 type="number"
                 min="1"
-                max="1440"
+                max="1439"
                 value={duration}
                 onChange={(e) => setDuration(e.target.value)}
                 className="h-12 rounded-xl border-slate-200"

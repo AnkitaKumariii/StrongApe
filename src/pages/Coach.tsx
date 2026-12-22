@@ -125,7 +125,7 @@ export function Coach() {
             <CardContent className="p-8 text-center">
               <h2 className="text-xl font-bold text-slate-900">Sign in to talk to your coach</h2>
               <p className="text-slate-500 text-sm font-medium mt-1">The coach reads your own progress, so it needs your account.</p>
-              <Button className="mt-6 rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>Sign in</Button>
+              <Button data-auth-cta className="mt-6 rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>Sign in</Button>
             </CardContent>
           </Card>
         ) : (

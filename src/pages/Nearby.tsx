@@ -177,7 +177,7 @@ export function Nearby() {
           <Building2 className="w-10 h-10 text-primary mx-auto mb-4" aria-hidden="true" />
           <h2 className="font-bold text-lg text-slate-900 mb-2">Sign in to find apes at your gym</h2>
           <p className="text-slate-500 font-medium mb-6">Pick the gym you train at and see who else from StrongApe goes there.</p>
-          <Button className="rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>Sign in</Button>
+          <Button data-auth-cta className="rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>Sign in</Button>
         </Card>
       </Layout>
     )

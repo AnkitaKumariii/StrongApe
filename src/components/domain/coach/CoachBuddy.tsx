@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
+import type { RefObject } from "react"
 import { createPortal } from "react-dom"
 import { Link } from "react-router-dom"
 import { AnimatePresence, motion } from "framer-motion"
@@ -91,7 +92,6 @@ export function CoachBuddy() {
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reaction, setReaction] = useState<Reaction | null>(null)
-  const [look, setLook] = useState({ x: 0, y: 0 })
   const tempIds = useRef(0)
   const rootRef = useRef<HTMLDivElement>(null)
   const faceRef = useRef<HTMLButtonElement>(null)
@@ -133,29 +133,6 @@ export function CoachBuddy() {
     const timer = setTimeout(() => setReaction((r) => (r === reaction ? null : r)), reaction.ms)
     return () => clearTimeout(timer)
   }, [reaction])
-
-  // The eyes follow the pointer a little, while the panel is closed.
-  useEffect(() => {
-    if (reducedMotion || open || !window.matchMedia?.("(pointer: fine)").matches) return
-    let frame = 0
-    const onMove = (e: PointerEvent) => {
-      if (frame) return
-      frame = requestAnimationFrame(() => {
-        frame = 0
-        const box = faceRef.current?.getBoundingClientRect()
-        if (!box) return
-        const dx = e.clientX - (box.left + box.width / 2)
-        const dy = e.clientY - (box.top + box.height / 2)
-        const clamp = (v: number) => Math.max(-1, Math.min(1, v / 320))
-        setLook({ x: clamp(dx), y: clamp(dy) })
-      })
-    }
-    window.addEventListener("pointermove", onMove)
-    return () => {
-      window.removeEventListener("pointermove", onMove)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [reducedMotion, open])
 
   // Close on Escape or a click outside; focus the input when opening.
   useEffect(() => {
@@ -470,6 +447,7 @@ export function CoachBuddy() {
       <button
         ref={faceRef}
         type="button"
+        data-auth-cta
         onClick={onFaceClick}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -484,7 +462,7 @@ export function CoachBuddy() {
           dragging ? "cursor-grabbing scale-110 shadow-2xl" : "cursor-grab hover:-translate-y-0.5 transition-transform",
         )}
       >
-        <CoachFace mood={mood} size={64} look={look} decorative className="w-full h-full" />
+        <LookingFace mood={mood} faceRef={faceRef} follow={!reducedMotion && !open && !dragging} />
         {hasPending && !open && (
           <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white bg-orange-500 text-[9px] font-black text-white flex items-center justify-center">
             1
@@ -507,7 +485,8 @@ export function CoachBuddy() {
               onTop ? (onRight ? "rounded-tr-md" : "rounded-tl-md") : onRight ? "rounded-br-md" : "rounded-bl-md",
             )}
           >
-            <button type="button" onClick={onFaceClick} className="text-left text-xs font-semibold text-slate-700 line-clamp-3">
+            <button type="button" data-auth-cta
+        onClick={onFaceClick} className="text-left text-xs font-semibold text-slate-700 line-clamp-3">
               {line}
             </button>
             <button
@@ -526,3 +505,51 @@ export function CoachBuddy() {
 
   return createPortal(widget, document.body)
 }
+
+/**
+ * The face, with eyes that follow the pointer a little. It keeps the "look" state to
+ * itself, so a mouse move redraws only this small SVG, not the whole Coach panel.
+ * The face's box is measured once and again only after a resize or a drag.
+ */
+const LookingFace = memo(function LookingFace({
+  mood,
+  faceRef,
+  follow,
+}: {
+  mood: CoachMood
+  faceRef: RefObject<HTMLElement | null>
+  follow: boolean
+}) {
+  const [look, setLook] = useState({ x: 0, y: 0 })
+
+  useEffect(() => {
+    if (!follow || !window.matchMedia?.("(pointer: fine)").matches) return
+    let frame = 0
+    let box: DOMRect | null = null
+    const forget = () => {
+      box = null
+    }
+    const onMove = (e: PointerEvent) => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        box ??= faceRef.current?.getBoundingClientRect() ?? null
+        if (!box) return
+        const clamp = (v: number) => Math.round(Math.max(-1, Math.min(1, v / 320)) * 20) / 20
+        const x = clamp(e.clientX - (box.left + box.width / 2))
+        const y = clamp(e.clientY - (box.top + box.height / 2))
+        // Rounded to 0.05 steps, so tiny moves don't redraw anything.
+        setLook((l) => (l.x === x && l.y === y ? l : { x, y }))
+      })
+    }
+    window.addEventListener("pointermove", onMove)
+    window.addEventListener("resize", forget)
+    return () => {
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("resize", forget)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [follow, faceRef])
+
+  return <CoachFace mood={mood} size={64} look={follow ? look : undefined} decorative className="w-full h-full" />
+})
