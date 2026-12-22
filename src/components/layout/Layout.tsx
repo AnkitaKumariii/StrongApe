@@ -185,6 +185,8 @@ export function Layout({ children }: LayoutProps) {
               /* Click capturing preview wrapper */
               <div 
                 onClickCapture={(e) => {
+                  // A page's own "Sign in" buttons open the sign-in form, not "Create account".
+                  if ((e.target as Element).closest?.("[data-auth-cta]")) return;
                   e.preventDefault();
                   e.stopPropagation();
                   setIsRegisterOpen(true);

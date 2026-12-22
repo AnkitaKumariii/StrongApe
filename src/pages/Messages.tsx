@@ -40,6 +40,7 @@ interface NearbyUser {
   current_streak: number;
   gym_name: string | null;
   distance_km: number;
+  is_demo?: boolean;
 }
 
 export function Messages() {
@@ -55,6 +56,7 @@ export function Messages() {
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
   const [nearbyUsers, setNearbyUsers] = useState<NearbyUser[]>([]);
   const [loadingNearby, setLoadingNearby] = useState(false);
+  const [newChatError, setNewChatError] = useState("");
 
   // ── New message input ─────────────────────────────────────────────────────
   const [newMessageText, setNewMessageText] = useState("");
@@ -108,16 +110,24 @@ export function Messages() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    const loadThreads = (isPolling: boolean) =>
+    // Only one request at a time: while the server wakes up, polls must not pile up.
+    let inFlight = false;
+    const loadThreads = (isPolling: boolean) => {
+      if (inFlight) return;
+      inFlight = true;
       api
-        .get<ChatThread[]>("/api/chats/threads")
+        .get<ChatThread[]>("/api/chats/threads", isPolling ? { retry: false } : undefined)
         .then((data) => {
           if (!cancelled) onThreadsLoaded(data, isPolling);
         })
-        .catch((err) => console.error("Failed to fetch chat threads:", err))
+        .catch((err) => {
+          if (!isPolling) console.error("Failed to fetch chat threads:", err);
+        })
         .finally(() => {
+          inFlight = false;
           if (!cancelled && !isPolling) setLoadingThreads(false);
         });
+    };
     loadThreads(false);
     const id = setInterval(() => {
       if (!document.hidden) loadThreads(true);
@@ -142,11 +152,12 @@ export function Messages() {
   const loadNearbyUsers = async () => {
     try {
       setLoadingNearby(true);
-      const data = await api.get<NearbyUser[]>("/api/users/nearby?max_distance_km=100");
-      if (data && data.length > 0) {
+      // Example athletes can't receive messages, so they aren't offered here.
+      const data = (await api.get<NearbyUser[]>("/api/users/nearby?max_distance_km=100")).filter((u) => !u.is_demo);
+      if (data.length > 0) {
         setNearbyUsers(data);
       } else {
-        const fallbackData = await api.get<Omit<NearbyUser, "distance_km">[]>("/api/users/leaderboard?limit=10");
+        const fallbackData = await api.get<Omit<NearbyUser, "distance_km">[]>("/api/users/leaderboard?limit=10&exclude_demo=true");
         const mapped = fallbackData
           .filter((u) => u.id !== user?.id)
           .map((u) => ({ ...u, distance_km: 0 }));
@@ -179,6 +190,7 @@ export function Messages() {
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
     } catch (err) {
       console.error("Failed to delete message:", err);
+      throw err;
     }
   };
 
@@ -190,17 +202,20 @@ export function Messages() {
       if (activeThreadId === threadId) setActiveThreadId(null);
     } catch (err) {
       console.error("Failed to delete thread:", err);
+      throw err;
     }
   };
 
   // ── Start conversation (REST) ────────────────────────────────────────────
   const handleStartConversation = async (recipientId: number) => {
+    setNewChatError("");
     try {
       const thread = await api.post<ChatThread>(`/api/chats/threads?recipient_id=${recipientId}`);
       setIsNewChatOpen(false);
       await fetchThreads(thread.id);
     } catch (err) {
       console.error("Failed to create thread:", err);
+      setNewChatError(err instanceof Error && err.message ? err.message : "Couldn't start that chat. Try again.");
     }
   };
 
@@ -588,7 +603,7 @@ export function Messages() {
                             m.failed
                               ? 'bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl rounded-tr-sm shadow-sm'
                               : isOutgoing
-                                ? 'bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-2xl rounded-tr-sm shadow-sm hover:-translate-y-[1px]'
+                                ? 'bg-gradient-to-r from-slate-800 to-slate-900 dark:from-primary dark:to-primary text-white rounded-2xl rounded-tr-sm shadow-sm hover:-translate-y-[1px]'
                                 : 'bg-white border border-slate-200 text-slate-800 rounded-2xl rounded-tl-sm shadow-sm hover:-translate-y-[1px]'
                           }`}>
                             <p className="leading-relaxed whitespace-pre-wrap font-medium">{m.content}</p>
@@ -657,7 +672,13 @@ export function Messages() {
       </div>
 
       {/* New Conversation Dialog */}
-      <Dialog open={isNewChatOpen} onOpenChange={setIsNewChatOpen}>
+      <Dialog
+        open={isNewChatOpen}
+        onOpenChange={(open) => {
+          setIsNewChatOpen(open);
+          if (!open) setNewChatError("");
+        }}
+      >
         <DialogContent className="sm:rounded-3xl border-slate-200 max-w-md p-8 bg-white max-h-[80vh] flex flex-col">
           <DialogHeader className="shrink-0">
             <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">New Conversation</DialogTitle>
@@ -666,6 +687,11 @@ export function Messages() {
             </DialogDescription>
           </DialogHeader>
 
+          {newChatError && (
+            <div role="alert" className="mt-3 p-3 text-sm font-bold text-red-600 bg-red-50 dark:bg-red-950/30 border border-red-100 dark:border-red-900 rounded-xl">
+              {newChatError}
+            </div>
+          )}
           <div className="flex-1 overflow-y-auto space-y-2 mt-4 pr-1">
             {loadingNearby ? (
               <div className="text-center py-8 text-xs text-slate-400">Searching partners...</div>

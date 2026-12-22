@@ -24,7 +24,7 @@ export const ShuffleHero = ({ username, isGuest, onLogWorkoutClick }: { username
           Track your progress, find local training partners, and earn XP. Unleash your full potential and dominate your fitness goals.
         </p>
         <div className="flex flex-wrap gap-4">
-          <Button onClick={onLogWorkoutClick} className="rounded-full font-bold px-6 shadow-sm hover:-translate-y-0.5 transition-transform">
+          <Button data-auth-cta onClick={onLogWorkoutClick} className="rounded-full font-bold px-6 shadow-sm hover:-translate-y-0.5 transition-transform">
             Log Workout
           </Button>
           <Button asChild variant="outline" className="rounded-full font-bold px-6 shadow-sm hover:-translate-y-0.5 transition-transform bg-white">

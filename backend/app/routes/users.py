@@ -44,14 +44,21 @@ async def get_nearby(
 @router.get("/leaderboard", response_model=List[LeaderboardEntry])
 async def get_leaderboard(
     limit: int = Query(20, ge=1, le=100),
+    exclude_demo: bool = Query(False, description="Leave out the example athletes (they can't be messaged)."),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     from sqlalchemy.future import select
+    # Example athletes are few (about a dozen), so fetching a few extra rows and
+    # filtering here keeps the query portable across SQLite and Postgres JSON.
+    fetch = limit + 50 if exclude_demo else limit
     result = await db.execute(
-        select(User).where(User.is_active == True).order_by(User.xp.desc()).limit(limit)  # noqa: E712
+        select(User).where(User.is_active == True).order_by(User.xp.desc()).limit(fetch)  # noqa: E712
     )
-    return result.scalars().all()
+    users = result.scalars().all()
+    if exclude_demo:
+        users = [u for u in users if (u.settings or {}).get("demo") is not True][:limit]
+    return users
 
 
 @router.get("/{user_id}/presence", deprecated=True)

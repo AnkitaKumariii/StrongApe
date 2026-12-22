@@ -42,7 +42,7 @@ interface WorkoutPostProps {
   onLikeToggle?: (postId: number) => void
   index?: number
   isAuthor?: boolean
-  onDelete?: (postId: number) => void
+  onDelete?: (postId: number) => void | Promise<void>
   authorId?: number
   currentUserId?: number
   /** Open the comments when the post first shows (used on the single-post page). */

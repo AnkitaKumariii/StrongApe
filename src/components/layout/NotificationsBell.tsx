@@ -49,7 +49,8 @@ export function NotificationsBell({ className }: { className?: string }) {
   const refreshCount = useCallback(() => {
     if (!localStorage.getItem("token") || document.hidden) return
     api
-      .get<{ unread: number }>("/api/notifications/unread-count")
+      // A background poll: if the server is asleep, the next poll tries again.
+      .get<{ unread: number }>("/api/notifications/unread-count", { retry: false })
       .then((r) => setUnread(r.unread))
       .catch(() => undefined)
   }, [])

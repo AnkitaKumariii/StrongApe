@@ -25,12 +25,18 @@ const WAKE_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 15000, 15000, 15000
 const WAKING_STATUSES = new Set([502, 503, 504]);
 export const SERVER_WAKING_MESSAGE =
   "The server is waking up. This can take up to a minute, please try again shortly.";
+export const OFFLINE_MESSAGE = "You seem to be offline. Check your connection and try again.";
+
+/** Request options. `retry: false` skips the wake-up retries (for background polls that run again anyway). */
+export type RequestOptions = RequestInit & { retry?: boolean };
+
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchWithWakeRetry(url: string, init: RequestInit): Promise<Response> {
+async function fetchWithWakeRetry(url: string, init: RequestInit, retry = true): Promise<Response> {
   const method = (init.method || "GET").toUpperCase();
-  const retries = method === "GET" ? WAKE_RETRY_DELAYS_MS : [];
+  const retries = method === "GET" && retry ? WAKE_RETRY_DELAYS_MS : [];
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch(url, init);
@@ -39,6 +45,8 @@ async function fetchWithWakeRetry(url: string, init: RequestInit): Promise<Respo
       }
     } catch (err) {
       if (init.signal?.aborted) throw err;
+      // No network at all: waiting for the server won't help, so say so right away.
+      if (isOffline()) throw new APIError(OFFLINE_MESSAGE, 0, null);
       if (attempt >= retries.length) {
         throw new APIError(SERVER_WAKING_MESSAGE, 0, null);
       }
@@ -49,7 +57,7 @@ async function fetchWithWakeRetry(url: string, init: RequestInit): Promise<Respo
 
 async function request<T>(
   path: string,
-  options: RequestInit = {}
+  { retry = true, ...options }: RequestOptions = {}
 ): Promise<T> {
   const token = localStorage.getItem("token");
   
@@ -71,7 +79,7 @@ async function request<T>(
   const response = await fetchWithWakeRetry(`${BASE_URL}${path}`, {
     ...options,
     headers,
-  });
+  }, retry);
 
   if (!response.ok) {
     // An expired or revoked token: tell the app once, instead of every caller
@@ -114,31 +122,31 @@ async function request<T>(
 }
 
 export const api = {
-  get: <T>(path: string, options?: RequestInit) =>
+  get: <T>(path: string, options?: RequestOptions) =>
     request<T>(path, { ...options, method: "GET" }),
     
-  post: <T>(path: string, body?: unknown, options?: RequestInit) =>
+  post: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, {
       ...options,
       method: "POST",
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
     
-  patch: <T>(path: string, body?: unknown, options?: RequestInit) =>
+  patch: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, {
       ...options,
       method: "PATCH",
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
     
-  put: <T>(path: string, body?: unknown, options?: RequestInit) =>
+  put: <T>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, {
       ...options,
       method: "PUT",
       body: body instanceof FormData ? body : JSON.stringify(body),
     }),
     
-  delete: <T>(path: string, options?: RequestInit) =>
+  delete: <T>(path: string, options?: RequestOptions) =>
     request<T>(path, { ...options, method: "DELETE" }),
 };
 

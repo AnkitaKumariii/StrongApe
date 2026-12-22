@@ -470,6 +470,7 @@ export function CoachBuddy() {
       <button
         ref={faceRef}
         type="button"
+        data-auth-cta
         onClick={onFaceClick}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -507,7 +508,8 @@ export function CoachBuddy() {
               onTop ? (onRight ? "rounded-tr-md" : "rounded-tl-md") : onRight ? "rounded-br-md" : "rounded-bl-md",
             )}
           >
-            <button type="button" onClick={onFaceClick} className="text-left text-xs font-semibold text-slate-700 line-clamp-3">
+            <button type="button" data-auth-cta
+        onClick={onFaceClick} className="text-left text-xs font-semibold text-slate-700 line-clamp-3">
               {line}
             </button>
             <button

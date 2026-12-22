@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from typing import Optional, List, Tuple
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -180,8 +181,13 @@ class PostService:
             await NotificationService.notify(
                 db, user_id=post.user_id, actor_id=user_id, type="like", post_id=post_id
             )
-            
-        await db.commit()
+
+        try:
+            await db.commit()
+        except IntegrityError:
+            # A second tap raced this one and already saved the like: keep it liked.
+            await db.rollback()
+            liked = True
         
         # Recalculate likes count
         count_res = await db.execute(

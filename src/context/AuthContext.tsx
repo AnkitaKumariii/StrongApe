@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { api, APIError, UNAUTHORIZED_EVENT } from "@/lib/api";
 
-/** Saved by the "Your Fitness Profile" form on the homepage. */
+/** Saved by the "Your Fitness Profile" form on the Workout Plans page. */
 export interface FitnessProfile {
   primaryGoal?: string;
   weight?: string;
@@ -233,8 +233,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       full_name: fullName,
       password,
     });
-    // 2. Automatically log in after registration
-    await login(username, password);
+    // 2. Automatically log in after registration. If only this step fails (server
+    // busy or waking up), say the account exists, so trying "Create account" again
+    // doesn't end in a confusing "username not available".
+    try {
+      await login(username, password);
+    } catch {
+      throw new Error("Your account was created, but signing in didn't work just now. Please use Sign in with your username and password.");
+    }
   };
 
   const loginWithGoogle = async (credential: string) => {

@@ -220,7 +220,7 @@ export function WorkoutRoutines() {
               <p className="text-slate-500 text-sm font-medium mt-1">
                 Your workout plan is built from your fitness profile, which is saved to your account.
               </p>
-              <Button className="mt-6 rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>
+              <Button data-auth-cta className="mt-6 rounded-full font-bold px-8" onClick={() => setIsLoginOpen(true)}>
                 Sign in
               </Button>
             </CardContent>

@@ -181,17 +181,17 @@ export function Profile() {
 
         {/* Tabs */}
         <Tabs defaultValue="workouts" className="w-full">
-          <TabsList className="w-full justify-start h-14 bg-transparent border-b border-slate-200 rounded-none p-0 space-x-6">
-            <TabsTrigger value="workouts" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-base data-[state=active]:text-primary text-slate-500">
+          <TabsList className="w-full justify-start h-14 bg-transparent border-b border-slate-200 rounded-none p-0 space-x-4 sm:space-x-6 overflow-x-auto overflow-y-hidden">
+            <TabsTrigger value="workouts" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-sm sm:text-base whitespace-nowrap shrink-0 data-[state=active]:text-primary text-slate-500">
               Workouts
             </TabsTrigger>
-            <TabsTrigger value="achievements" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-base data-[state=active]:text-primary text-slate-500">
+            <TabsTrigger value="achievements" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-sm sm:text-base whitespace-nowrap shrink-0 data-[state=active]:text-primary text-slate-500">
               Achievements
             </TabsTrigger>
-            <TabsTrigger value="stats" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-base data-[state=active]:text-primary text-slate-500">
+            <TabsTrigger value="stats" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-sm sm:text-base whitespace-nowrap shrink-0 data-[state=active]:text-primary text-slate-500">
               Stats
             </TabsTrigger>
-            <TabsTrigger value="fitness_profile" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-base data-[state=active]:text-primary text-slate-500">
+            <TabsTrigger value="fitness_profile" className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-full font-bold text-sm sm:text-base whitespace-nowrap shrink-0 data-[state=active]:text-primary text-slate-500">
               Fitness Profile
             </TabsTrigger>
           </TabsList>

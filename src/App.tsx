@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react"
-import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom"
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from "react-router-dom"
 import { MotionConfig } from "framer-motion"
 import { Dashboard } from "@/pages/Dashboard"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { useAuth } from "@/context/AuthContext"
 
 // Only the homepage (Dashboard) is in the main bundle; other pages load on demand.
 const Communities = lazy(() => import("@/pages/Communities").then((m) => ({ default: m.Communities })))
@@ -26,14 +27,18 @@ function PageFallback() {
   )
 }
 
-function App() {
+function AppRoutes() {
+  const location = useLocation()
+  const { user } = useAuth()
+  // Pages are keyed on the signed-in account: signing out, an expired token or a
+  // different sign-in in the same tab starts every page fresh, so nobody sees the
+  // previous person's chats, plans or lists, and open chat sockets close.
+  const accountKey = user ? String(user.id) : "loading"
   return (
-    // reducedMotion="user": framer-motion skips movement when the system asks for less motion.
-    <MotionConfig reducedMotion="user">
-    <Router>
-      <ErrorBoundary>
+    // Keyed on the path so a crash on one page doesn't stick when you navigate away.
+    <ErrorBoundary key={location.pathname}>
       <Suspense fallback={<PageFallback />}>
-        <Routes>
+        <Routes key={accountKey}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/communities" element={<Communities />} />
           <Route path="/nearby" element={<Nearby />} />
@@ -48,8 +53,17 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      </ErrorBoundary>
-    </Router>
+    </ErrorBoundary>
+  )
+}
+
+function App() {
+  return (
+    // reducedMotion="user": framer-motion skips movement when the system asks for less motion.
+    <MotionConfig reducedMotion="user">
+      <Router>
+        <AppRoutes />
+      </Router>
     </MotionConfig>
   )
 }

@@ -20,7 +20,7 @@ interface PostCarouselProps {
   posts: PostCarouselItem[]
   onLikeToggle?: (postId: number) => void
   currentUserId?: number
-  onDeletePost?: (postId: number) => void
+  onDeletePost?: (postId: number) => void | Promise<void>
   loop?: boolean
 }
 

@@ -35,14 +35,14 @@ async def generate_workout_routines(
     fitness_profile = (current_user.settings or {}).get("fitness_profile")
     if not fitness_profile:
         raise BadRequestException(
-            "Please complete your fitness profile on the dashboard before generating a workout plan."
+            "Please complete your fitness profile on the Workout Plans page before generating a workout plan."
         )
 
     required_fields = ["primaryGoal", "weight", "height", "eatingStyle", "caffeine", "sugar"]
     missing = [field for field in required_fields if not fitness_profile.get(field)]
     if missing:
         raise BadRequestException(
-            "Your fitness profile is incomplete. Please update it on the dashboard."
+            "Your fitness profile is incomplete. Please update it on the Workout Plans page."
         )
 
     try:

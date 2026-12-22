@@ -26,6 +26,8 @@ export function PostPage() {
   const { user, token } = useAuth()
   const [post, setPost] = useState<Post | null>(null)
   const [error, setError] = useState("")
+  // A link like /posts/abc can never load, so say so instead of "Loading" forever.
+  const badId = !Number.isInteger(postId) || postId <= 0
 
   useEffect(() => {
     if (!token || !Number.isInteger(postId) || postId <= 0) return
@@ -68,8 +70,8 @@ export function PostPage() {
         </Link>
         {!token ? (
           <p className="text-slate-500 font-medium">Sign in to see this post.</p>
-        ) : error ? (
-          <p role="alert" className="text-slate-500 font-medium">{error}</p>
+        ) : badId || error ? (
+          <p role="alert" className="text-slate-500 font-medium">{badId ? "This post doesn't exist." : error}</p>
         ) : !post ? (
           <p className="text-slate-400 font-medium">Loading post…</p>
         ) : (
